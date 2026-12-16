@@ -39,6 +39,10 @@ export async function saveJobToApi(
   token: string,
   job: CreateSavedJobInput
 ): Promise<SavedJobDto> {
+  if (!job.externalUrl || job.externalUrl.includes("#instahyre=")) {
+    throw new Error("Refusing to save placeholder #instahyre= URL");
+  }
+
   const response = await fetch(`${getApiBaseUrl()}/saved-jobs`, {
     method: "POST",
     headers: {

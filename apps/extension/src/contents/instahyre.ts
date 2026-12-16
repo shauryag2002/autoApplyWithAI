@@ -14,6 +14,8 @@ export const config: PlasmoCSConfig = {
   run_at: "document_idle",
 };
 
+const BRIDGE_SOURCE = "autoapply-instahyre-bridge";
+
 function sendRuntimeMessage(
   message: ExtensionMessage
 ): Promise<ExtensionStatusResponse | undefined> {
@@ -31,16 +33,69 @@ async function saveExternalJob(job: CreateSavedJobInput): Promise<void> {
   await sendRuntimeMessage({ type: "SAVE_EXTERNAL_JOB", job });
 }
 
+function captureFromMainWorld(timeoutMs = 5000): Promise<string | null> {
+  return new Promise((resolve) => {
+    const requestId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window) return;
+      const payload = event.data as
+        | {
+            source?: string;
+            type?: string;
+            requestId?: string;
+            url?: string | null;
+          }
+        | undefined;
+      if (
+        !payload ||
+        payload.source !== BRIDGE_SOURCE ||
+        payload.type !== "CAPTURED_SOURCED_URL" ||
+        payload.requestId !== requestId
+      ) {
+        return;
+      }
+      clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+      resolve(payload.url ?? null);
+    };
+
+    const timer = window.setTimeout(() => {
+      window.removeEventListener("message", onMessage);
+      resolve(null);
+    }, timeoutMs + 500);
+
+    window.addEventListener("message", onMessage);
+    window.postMessage(
+      {
+        source: BRIDGE_SOURCE,
+        type: "CAPTURE_SOURCED_APPLY",
+        requestId,
+        timeoutMs,
+      },
+      "*"
+    );
+  });
+}
+
 async function captureExternalApplyUrl(
-  triggerExternalClick: () => void
+  _triggerExternalClick: () => void
 ): Promise<string | null> {
   await sendRuntimeMessage({ type: "START_EXTERNAL_TAB_CAPTURE" });
-  triggerExternalClick();
-  const response = await sendRuntimeMessage({
+
+  // MAIN-world script inspects Angular scope and hooks window.open / fetch / XHR while clicking
+  const mainWorldPromise = captureFromMainWorld(5000);
+  const tabCapturePromise = sendRuntimeMessage({
     type: "FINISH_EXTERNAL_TAB_CAPTURE",
     timeoutMs: 5500,
-  });
-  return response?.capturedUrl ?? null;
+  }).then((res) => res?.capturedUrl ?? null);
+
+  const mainUrl = await mainWorldPromise;
+  if (mainUrl) {
+    return mainUrl;
+  }
+
+  return tabCapturePromise;
 }
 
 const strategy = new InstahyreStrategy({

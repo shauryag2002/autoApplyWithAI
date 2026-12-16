@@ -8,7 +8,10 @@ import {
   triggerClick,
   waitForActionableElement,
 } from "../core/dom";
-import { extractInstahyreJobDraft } from "../core/extractors";
+import {
+  extractInstahyreJobDraft,
+  isValidCapturedExternalUrl,
+} from "../core/extractors";
 import type {
   ApplicationOutcome,
   AutoApplyStrategy,
@@ -382,7 +385,9 @@ export class InstahyreStrategy implements AutoApplyStrategy {
       const modalRoot = this.getModalRoot(target.element);
       const directUrl =
         target.externalUrl ?? resolveDirectExternalUrl(target.element);
-      target.draft = extractInstahyreJobDraft(modalRoot, directUrl);
+      if (isValidCapturedExternalUrl(directUrl)) {
+        target.draft = extractInstahyreJobDraft(modalRoot, directUrl);
+      }
       return true;
     }
 
@@ -402,18 +407,29 @@ export class InstahyreStrategy implements AutoApplyStrategy {
         target.externalUrl ?? resolveDirectExternalUrl(target.element);
 
       let resolvedExternalUrl = directUrl;
-      if (!resolvedExternalUrl && this.captureExternalApplyUrl) {
+      if (!isValidCapturedExternalUrl(resolvedExternalUrl) && this.captureExternalApplyUrl) {
         resolvedExternalUrl = await this.captureExternalApplyUrl(() => {
           triggerClick(target.element);
         });
       }
 
-      const draft = extractInstahyreJobDraft(modalRoot, resolvedExternalUrl);
-
       this.savedModalSignatures.add(this.currentModalSignature(modalRoot));
-      await this.onSaveExternalJob?.(draft);
 
       const closeButton = findFirstActionableElement(MODAL_CLOSE_SELECTORS);
+
+      if (!isValidCapturedExternalUrl(resolvedExternalUrl)) {
+        if (closeButton) {
+          triggerClick(closeButton);
+        }
+        return {
+          status: "skipped",
+          message: `${target.title ?? "External Apply"} — could not capture career URL; skipped without saving`,
+        };
+      }
+
+      const draft = extractInstahyreJobDraft(modalRoot, resolvedExternalUrl);
+      await this.onSaveExternalJob?.(draft);
+
       if (closeButton) {
         triggerClick(closeButton);
       }
@@ -425,7 +441,7 @@ export class InstahyreStrategy implements AutoApplyStrategy {
 
       return {
         status: "saved",
-        message: `${draft.title} @ ${draft.company}${hrNote} — saved to Dashboard, skipping to next`,
+        message: `${draft.title} @ ${draft.company}${hrNote} [${draft.externalUrl}] — saved to Dashboard`,
       };
     }
 

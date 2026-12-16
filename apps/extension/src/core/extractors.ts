@@ -9,6 +9,15 @@ const IGNORED_EMAIL_PREFIXES = [
 ];
 const IGNORED_EMAIL_DOMAINS = ["example.com", "sentry.io", "wixpress.com"];
 
+export function isValidCapturedExternalUrl(
+  url: string | null | undefined
+): url is string {
+  if (!url || !/^https?:\/\//i.test(url)) {
+    return false;
+  }
+  return !url.includes("#instahyre=");
+}
+
 export function extractEmailsFromText(text: string): string[] {
   const matches = text.match(EMAIL_REGEX) ?? [];
   const unique = new Set<string>();
@@ -65,45 +74,9 @@ function firstText(root: ParentNode, selectors: string[]): string {
   return "";
 }
 
-function toSlug(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-}
-
-function buildUniqueExternalUrl(
-  directExternalUrl: string | null,
-  modalRoot: ParentNode,
-  title: string,
-  company: string
-): string {
-  if (directExternalUrl && /^https?:\/\//i.test(directExternalUrl)) {
-    return directExternalUrl;
-  }
-
-  const companyWebsite =
-    modalRoot
-      .querySelector<HTMLAnchorElement>("a#employer-website[href]")
-      ?.getAttribute("href") ?? "";
-
-  const base = /^https?:\/\//i.test(companyWebsite)
-    ? companyWebsite
-    : window.location.href;
-
-  try {
-    const parsed = new URL(base);
-    parsed.hash = `instahyre=${toSlug(`${company}-${title}`)}`;
-    return parsed.toString();
-  } catch {
-    return window.location.href;
-  }
-}
-
 export function extractInstahyreJobDraft(
   modalRoot: ParentNode,
-  directExternalUrl: string | null
+  externalUrl: string
 ): CreateSavedJobInput {
   const title =
     firstText(modalRoot, [
@@ -136,12 +109,6 @@ export function extractInstahyreJobDraft(
   ]).slice(0, 12000);
 
   const hrEmails = extractEmailsFromRoot(modalRoot);
-  const externalUrl = buildUniqueExternalUrl(
-    directExternalUrl,
-    modalRoot,
-    title,
-    company
-  );
 
   return {
     source: "instahyre",
@@ -152,8 +119,5 @@ export function extractInstahyreJobDraft(
     externalUrl,
     ...(description ? { description } : {}),
     hrEmails,
-    notes: directExternalUrl
-      ? undefined
-      : "External company-site job saved from InstaHyre modal.",
   };
 }

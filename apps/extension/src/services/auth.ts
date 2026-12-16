@@ -73,7 +73,7 @@ export async function signOutGoogle(): Promise<void> {
 export async function syncUnsyncedLocalJobs(token: string): Promise<void> {
   const localJobs = await getLocalSavedJobs();
   for (const job of localJobs) {
-    if (job.synced) {
+    if (job.synced || job.externalUrl.includes("#instahyre=")) {
       continue;
     }
     try {

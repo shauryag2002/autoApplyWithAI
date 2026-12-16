@@ -174,6 +174,18 @@ function finishExternalTabCapture(
 async function handleSaveExternalJob(
   message: Extract<ExtensionMessage, { type: "SAVE_EXTERNAL_JOB" }>
 ): Promise<ExtensionStatusResponse> {
+  if (
+    !message.job.externalUrl ||
+    message.job.externalUrl.includes("#instahyre=")
+  ) {
+    const savedSummary = await getLocalSavedSummary();
+    return {
+      ok: false,
+      savedSummary,
+      error: "Skipped placeholder #instahyre= URL",
+    };
+  }
+
   await upsertLocalSavedJob(message.job, false);
 
   const session = await getAuthSession();
