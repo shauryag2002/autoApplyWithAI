@@ -1,0 +1,38 @@
+{
+  "name": "extension",
+  "displayName": "AutoApply Extension",
+  "version": "0.1.0",
+  "description": "Chrome extension to auto-apply on job boards using a pluggable strategy architecture.",
+  "private": true,
+  "scripts": {
+    "dev": "plasmo dev",
+    "build": "plasmo build",
+    "package": "plasmo package",
+    "lint": "eslint --max-warnings 0",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "plasmo": "0.90.5",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "*",
+    "@types/chrome": "^0.0.312",
+    "@types/node": "26.4.1",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.5",
+    "eslint": "10.9.1",
+    "typescript": "7.0.2"
+  },
+  "manifest": {
+    "permissions": [
+      "activeTab",
+      "storage"
+    ],
+    "host_permissions": [
+      "https://www.instahyre.com/*",
+      "https://instahyre.com/*"
+    ]
+  }
+}
