@@ -1,24 +1,36 @@
+import "./style.css";
+
+import { ExternalLink, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import ShinyText from "./components/ShinyText";
+import SpotlightCard from "./components/SpotlightCard";
+import { ActivityLog } from "./components/popup/ActivityLog";
+import { AuthBar } from "./components/popup/AuthBar";
+import { ControlPanel } from "./components/popup/ControlPanel";
+import { SavedJobsBanner } from "./components/popup/SavedJobsBanner";
+import { StatsGrid } from "./components/popup/StatsGrid";
+import { Badge } from "./components/ui/badge";
+import { Button } from "./components/ui/button";
 import { resolveStrategyForUrl } from "./core/registry";
 import type {
+  AuthSession,
   AutoApplyState,
   ExtensionMessage,
   ExtensionStatusResponse,
 } from "./core/types";
+import { cn } from "./lib/utils";
+import { getDashboardUrl } from "./services/api";
+import { STORAGE_KEYS } from "./services/storage";
 
 const INSTAHYRE_OPPORTUNITIES_URL =
   "https://www.instahyre.com/candidate/opportunities/?matching=true";
-const STORAGE_KEY = "autoApplyState";
 
-const STATUS_BADGE_COLORS: Record<
-  AutoApplyState["status"],
-  { bg: string; text: string }
-> = {
-  idle: { bg: "#e2e8f0", text: "#334155" },
-  running: { bg: "#dbeafe", text: "#1d4ed8" },
-  completed: { bg: "#dcfce7", text: "#15803d" },
-  stopped: { bg: "#fef3c7", text: "#b45309" },
-  error: { bg: "#fee2e2", text: "#b91c1c" },
+const STATUS_BADGE_CLASSES: Record<AutoApplyState["status"], string> = {
+  idle: "border-zinc-700 bg-zinc-900 text-zinc-300",
+  running: "border-blue-500/40 bg-blue-500/15 text-blue-300",
+  completed: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  stopped: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+  error: "border-red-500/40 bg-red-500/15 text-red-300",
 };
 
 function IndexPopup() {
@@ -26,6 +38,12 @@ function IndexPopup() {
   const [tabUrl, setTabUrl] = useState<string>("");
   const [matchedStrategy, setMatchedStrategy] = useState<string | null>(null);
   const [state, setState] = useState<AutoApplyState | null>(null);
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(false);
+  const [savedSummary, setSavedSummary] = useState({
+    pendingCount: 0,
+    hrEmailCount: 0,
+  });
   const [delayMs, setDelayMs] = useState<number>(2500);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +69,31 @@ function IndexPopup() {
     []
   );
 
+  const sendToBackground = useCallback(
+    (
+      message: ExtensionMessage,
+      onDone?: (response?: ExtensionStatusResponse) => void
+    ) => {
+      chrome.runtime.sendMessage(
+        message,
+        (response?: ExtensionStatusResponse) => {
+          if (chrome.runtime.lastError) {
+            setError(chrome.runtime.lastError.message ?? "Extension error");
+            onDone?.(undefined);
+            return;
+          }
+          if (response && !response.ok && response.error) {
+            setError(response.error);
+          } else {
+            setError(null);
+          }
+          onDone?.(response);
+        }
+      );
+    },
+    []
+  );
+
   useEffect(() => {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
       const activeTab = tabs[0];
@@ -69,6 +112,18 @@ function IndexPopup() {
       }
     });
 
+    sendToBackground({ type: "GET_AUTH_SESSION" }, (res) => {
+      if (res?.session !== undefined) {
+        setSession(res.session);
+      }
+    });
+
+    sendToBackground({ type: "GET_SAVED_SUMMARY" }, (res) => {
+      if (res?.savedSummary) {
+        setSavedSummary(res.savedSummary);
+      }
+    });
+
     const handleStorageChange = (
       changes: Record<string, chrome.storage.StorageChange>,
       areaName: string
@@ -76,11 +131,18 @@ function IndexPopup() {
       if (areaName !== "local") {
         return;
       }
-      const nextValue = changes[STORAGE_KEY]?.newValue as
+      const nextState = changes[STORAGE_KEYS.AUTO_APPLY_STATE]?.newValue as
         | AutoApplyState
         | undefined;
-      if (nextValue) {
-        setState(nextValue);
+      if (nextState) {
+        setState(nextState);
+      }
+      if (changes[STORAGE_KEYS.LOCAL_SAVED_JOBS]) {
+        sendToBackground({ type: "GET_SAVED_SUMMARY" }, (res) => {
+          if (res?.savedSummary) {
+            setSavedSummary(res.savedSummary);
+          }
+        });
       }
     };
 
@@ -88,7 +150,23 @@ function IndexPopup() {
     return () => {
       chrome.storage.onChanged.removeListener(handleStorageChange);
     };
-  }, [sendToActiveTab]);
+  }, [sendToActiveTab, sendToBackground]);
+
+  const handleSignIn = () => {
+    setAuthLoading(true);
+    sendToBackground({ type: "GOOGLE_SIGN_IN" }, (res) => {
+      setAuthLoading(false);
+      if (res?.ok && res.session) {
+        setSession(res.session);
+      }
+    });
+  };
+
+  const handleSignOut = () => {
+    sendToBackground({ type: "GOOGLE_SIGN_OUT" }, () => {
+      setSession(null);
+    });
+  };
 
   const handleStart = () => {
     if (tabId === null) {
@@ -111,247 +189,116 @@ function IndexPopup() {
     chrome.tabs.create({ url: INSTAHYRE_OPPORTUNITIES_URL });
   };
 
+  const handleOpenDashboard = () => {
+    chrome.tabs.create({ url: getDashboardUrl() });
+  };
+
   const isRunning = state?.status === "running";
-  const badgeStyle = state
-    ? STATUS_BADGE_COLORS[state.status]
-    : STATUS_BADGE_COLORS.idle;
+  const status = state?.status ?? "idle";
 
   return (
-    <div
-      style={{
-        width: 340,
-        padding: 16,
-        fontFamily:
-          '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        color: "#0f172a",
-        backgroundColor: "#ffffff",
-      }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: 12,
-        }}>
+    <div className="w-[360px] bg-zinc-950 p-4 text-zinc-50 antialiased">
+      <header className="mb-3 flex items-center justify-between">
         <div>
-          <h1 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>
-            AutoApply
-          </h1>
-          <p style={{ fontSize: 12, color: "#64748b", margin: "2px 0 0" }}>
-            Strategy: {matchedStrategy ?? "None detected"}
+          <div className="flex items-center gap-1.5">
+            <Sparkles className="h-4 w-4 text-emerald-400" />
+            <ShinyText
+              text="AutoApply"
+              color="#f4f4f5"
+              shineColor="#34d399"
+              speed={isRunning ? 1.6 : 3.2}
+              disabled={!isRunning}
+              className="text-base font-bold tracking-tight"
+            />
+          </div>
+          <p className="mt-0.5 text-xs text-zinc-400">
+            Strategy:{" "}
+            <span className="font-medium text-zinc-200">
+              {matchedStrategy ?? "None detected"}
+            </span>
           </p>
         </div>
-        <span
-          style={{
-            fontSize: 11,
-            fontWeight: 600,
-            textTransform: "uppercase",
-            padding: "4px 8px",
-            borderRadius: 999,
-            backgroundColor: badgeStyle.bg,
-            color: badgeStyle.text,
-          }}>
-          {state?.status ?? "idle"}
-        </span>
-      </div>
+        <Badge
+          variant="outline"
+          className={cn(
+            "rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+            STATUS_BADGE_CLASSES[status]
+          )}>
+          {status}
+        </Badge>
+      </header>
+
+      <AuthBar
+        session={session}
+        loading={authLoading}
+        onSignIn={handleSignIn}
+        onSignOut={handleSignOut}
+      />
 
       {!matchedStrategy ? (
-        <div
-          style={{
-            padding: 12,
-            borderRadius: 8,
-            backgroundColor: "#f8fafc",
-            border: "1px solid #e2e8f0",
-            fontSize: 12,
-          }}>
-          <p style={{ margin: "0 0 10px", color: "#475569" }}>
-            Open an InstaHyre opportunities page to run auto-apply.
-          </p>
-          {tabUrl ? (
-            <p
-              style={{
-                margin: "0 0 10px",
-                color: "#94a3b8",
-                wordBreak: "break-all",
-                fontSize: 11,
-              }}>
-              Current tab: {tabUrl}
+        <div className="space-y-2.5">
+          <SpotlightCard
+            theme="dark"
+            spotlightColor="rgba(59, 130, 246, 0.45)"
+            intensity={0.22}
+            className="!rounded-xl !p-3.5">
+            <p className="mb-2.5 text-xs leading-relaxed text-zinc-300">
+              Open an InstaHyre opportunities page to run auto-apply and save
+              external company-site jobs.
             </p>
-          ) : null}
-          <button
-            type="button"
-            onClick={handleOpenInstahyre}
-            style={{
-              width: "100%",
-              padding: "8px 12px",
-              borderRadius: 6,
-              border: "none",
-              backgroundColor: "#2563eb",
-              color: "#ffffff",
-              fontWeight: 600,
-              cursor: "pointer",
-            }}>
-            Open InstaHyre Opportunities
-          </button>
+            {tabUrl ? (
+              <p className="mb-3 break-all rounded-md border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-[11px] text-zinc-400">
+                {tabUrl}
+              </p>
+            ) : null}
+            <Button
+              type="button"
+              onClick={handleOpenInstahyre}
+              className="w-full bg-blue-600 text-xs font-semibold text-white hover:bg-blue-500">
+              <ExternalLink className="h-3.5 w-3.5" />
+              Open InstaHyre Opportunities
+            </Button>
+          </SpotlightCard>
+
+          <SavedJobsBanner
+            pendingCount={savedSummary.pendingCount}
+            hrEmailCount={savedSummary.hrEmailCount}
+            onOpenDashboard={handleOpenDashboard}
+          />
         </div>
       ) : (
-        <>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: 8,
-              marginBottom: 12,
-            }}>
-            <div
-              style={{
-                padding: 10,
-                borderRadius: 8,
-                backgroundColor: "#f8fafc",
-                border: "1px solid #e2e8f0",
-              }}>
-              <div style={{ fontSize: 11, color: "#64748b" }}>Applied</div>
-              <div style={{ fontSize: 20, fontWeight: 700 }}>
-                {state?.appliedCount ?? 0}
-              </div>
-            </div>
-            <div
-              style={{
-                padding: 10,
-                borderRadius: 8,
-                backgroundColor: "#f8fafc",
-                border: "1px solid #e2e8f0",
-              }}>
-              <div style={{ fontSize: 11, color: "#64748b" }}>Skipped</div>
-              <div style={{ fontSize: 20, fontWeight: 700 }}>
-                {state?.skippedCount ?? 0}
-              </div>
-            </div>
-          </div>
+        <div className="space-y-2.5">
+          <StatsGrid
+            appliedCount={state?.appliedCount ?? 0}
+            savedCount={state?.savedCount ?? 0}
+            skippedCount={state?.skippedCount ?? 0}
+          />
 
-          <label
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              fontSize: 12,
-              color: "#475569",
-              marginBottom: 12,
-            }}>
-            <span>Delay between applies (ms)</span>
-            <input
-              type="number"
-              min={500}
-              step={250}
-              value={delayMs}
-              disabled={isRunning}
-              onChange={(e) => setDelayMs(Number(e.target.value) || 2500)}
-              style={{
-                width: 88,
-                padding: "4px 8px",
-                borderRadius: 6,
-                border: "1px solid #cbd5e1",
-                fontSize: 12,
-              }}
-            />
-          </label>
+          <SavedJobsBanner
+            pendingCount={savedSummary.pendingCount}
+            hrEmailCount={savedSummary.hrEmailCount}
+            onOpenDashboard={handleOpenDashboard}
+          />
 
-          <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-            <button
-              type="button"
-              onClick={handleStart}
-              disabled={isRunning}
-              style={{
-                flex: 1,
-                padding: "9px 12px",
-                borderRadius: 6,
-                border: "none",
-                backgroundColor: isRunning ? "#93c5fd" : "#16a34a",
-                color: "#ffffff",
-                fontWeight: 600,
-                cursor: isRunning ? "not-allowed" : "pointer",
-              }}>
-              {isRunning ? "Running..." : "Start Auto Apply"}
-            </button>
-            <button
-              type="button"
-              onClick={handleStop}
-              disabled={!isRunning}
-              style={{
-                padding: "9px 12px",
-                borderRadius: 6,
-                border: "1px solid #cbd5e1",
-                backgroundColor: "#ffffff",
-                color: isRunning ? "#b91c1c" : "#94a3b8",
-                fontWeight: 600,
-                cursor: isRunning ? "pointer" : "not-allowed",
-              }}>
-              Stop
-            </button>
-          </div>
+          <ControlPanel
+            delayMs={delayMs}
+            isRunning={isRunning}
+            onDelayChange={setDelayMs}
+            onStart={handleStart}
+            onStop={handleStop}
+          />
 
           {error ? (
-            <div
-              style={{
-                padding: 8,
-                borderRadius: 6,
-                backgroundColor: "#fee2e2",
-                color: "#b91c1c",
-                fontSize: 11,
-                marginBottom: 10,
-              }}>
+            <div className="rounded-lg border border-red-500/30 bg-red-950/40 px-3 py-2 text-[11px] text-red-300">
               {error}
             </div>
           ) : null}
 
-          <div
-            style={{
-              padding: 8,
-              borderRadius: 8,
-              backgroundColor: "#f8fafc",
-              border: "1px solid #e2e8f0",
-              maxHeight: 140,
-              overflowY: "auto",
-              fontSize: 11,
-            }}>
-            <div
-              style={{
-                fontWeight: 600,
-                color: "#475569",
-                marginBottom: 4,
-              }}>
-              Activity Log
-            </div>
-            {state?.logs.length ? (
-              state.logs
-                .slice()
-                .reverse()
-                .map((entry, idx) => (
-                  <div
-                    key={`${entry.timestamp}-${idx}`}
-                    style={{
-                      padding: "2px 0",
-                      color:
-                        entry.level === "error"
-                          ? "#b91c1c"
-                          : entry.level === "warn"
-                            ? "#b45309"
-                            : entry.level === "success"
-                              ? "#15803d"
-                              : "#334155",
-                    }}>
-                    [{entry.timestamp}] {entry.message}
-                  </div>
-                ))
-            ) : (
-              <div style={{ color: "#94a3b8" }}>No activity yet.</div>
-            )}
-          </div>
-        </>
+          <ActivityLog logs={state?.logs ?? []} />
+        </div>
       )}
     </div>
   );
 }
 
 export default IndexPopup;
-

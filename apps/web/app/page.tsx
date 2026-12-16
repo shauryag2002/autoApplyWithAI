@@ -1,102 +1,110 @@
-import Image, { type ImageProps } from "next/image";
-import { Button } from "@repo/ui/button";
-import styles from "./page.module.css";
+"use client";
 
-type Props = Omit<ImageProps, "src"> & {
-  srcLight: string;
-  srcDark: string;
-};
+import { Lock } from "lucide-react";
+import { DashboardHeader } from "../components/dashboard/DashboardHeader";
+import { FilterToolbar } from "../components/dashboard/FilterToolbar";
+import { HrDirectoryPanel } from "../components/dashboard/HrDirectoryPanel";
+import { SavedJobList } from "../components/dashboard/SavedJobList";
+import { StatsOverview } from "../components/dashboard/StatsOverview";
+import { EmptyState } from "../components/ui/EmptyState";
+import { useAuth } from "../hooks/useAuth";
+import { useSavedJobs } from "../hooks/useSavedJobs";
 
-const ThemeImage = (props: Props) => {
-  const { srcLight, srcDark, ...rest } = props;
+export default function HomePage() {
+  const {
+    token,
+    user,
+    loading: authLoading,
+    error: authError,
+    signInWithGoogle,
+    signOut,
+  } = useAuth();
+
+  const {
+    items,
+    counts,
+    hrEmails,
+    statusFilter,
+    setStatusFilter,
+    search,
+    setSearch,
+    loading: jobsLoading,
+    error: jobsError,
+    reload,
+    changeStatus,
+    addHrEmail,
+    removeJob,
+  } = useSavedJobs(token);
 
   return (
-    <>
-      <Image {...rest} src={srcLight} className="imgLight" />
-      <Image {...rest} src={srcDark} className="imgDark" />
-    </>
-  );
-};
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <DashboardHeader
+        user={user}
+        authLoading={authLoading}
+        refreshing={jobsLoading}
+        onSignIn={() => void signInWithGoogle()}
+        onSignOut={signOut}
+        onRefresh={() => void reload()}
+      />
 
-export default function Home() {
-  return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <ThemeImage
-          className={styles.logo}
-          srcLight="turborepo-dark.svg"
-          srcDark="turborepo-light.svg"
-          alt="Turborepo logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol>
-          <li>
-            Get started by editing <code>apps/web/app/page.tsx</code>
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
-
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new/clone?demo-description=Learn+to+implement+a+monorepo+with+a+two+Next.js+sites+that+has+installed+three+local+packages.&demo-image=%2F%2Fimages.ctfassets.net%2Fe5382hct74si%2F4K8ZISWAzJ8X1504ca0zmC%2F0b21a1c6246add355e55816278ef54bc%2FBasic.png&demo-title=Monorepo+with+Turborepo&demo-url=https%3A%2F%2Fexamples-basic-web.vercel.sh%2F&from=templates&project-name=Monorepo+with+Turborepo&repository-name=monorepo-turborepo&repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fturborepo%2Ftree%2Fmain%2Fexamples%2Fbasic&root-directory=apps%2Fdocs&skippable-integrations=1&teamSlug=vercel&utm_source=create-turbo"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            href="https://turborepo.dev/docs?utm_source"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.secondary}
-          >
-            Read our docs
-          </a>
+      {authError ? (
+        <div className="mt-4 rounded-lg border border-red-500/30 bg-red-950/40 px-4 py-2.5 text-xs text-red-300">
+          {authError}
         </div>
-        <Button appName="web" className={styles.secondary}>
-          Open alert
-        </Button>
-      </main>
-      <footer className={styles.footer}>
-        <a
-          href="https://vercel.com/templates?search=turborepo&utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
+      ) : null}
+
+      {jobsError ? (
+        <div className="mt-4 rounded-lg border border-red-500/30 bg-red-950/40 px-4 py-2.5 text-xs text-red-300">
+          {jobsError}
+        </div>
+      ) : null}
+
+      {!token ? (
+        <div className="mt-8">
+          <EmptyState
+            icon={<Lock className="h-5 w-5" />}
+            title="Sign in with Google to view your saved jobs"
+            description="Jobs saved from external Apply links in the Chrome extension—along with extracted HR emails—sync directly to your MongoDB account here."
+            action={
+              <button
+                type="button"
+                onClick={() => void signInWithGoogle()}
+                disabled={authLoading}
+                className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+              >
+                {authLoading ? "Signing in..." : "Sign in with Google"}
+              </button>
+            }
           />
-          Examples
-        </a>
-        <a
-          href="https://turborepo.dev?utm_source=create-turbo"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to turborepo.dev →
-        </a>
-      </footer>
+        </div>
+      ) : (
+        <main className="mt-6 space-y-6">
+          <StatsOverview counts={counts} />
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div className="space-y-4 lg:col-span-2">
+              <FilterToolbar
+                statusFilter={statusFilter}
+                search={search}
+                onStatusChange={setStatusFilter}
+                onSearchChange={setSearch}
+              />
+
+              <SavedJobList
+                items={items}
+                loading={jobsLoading}
+                onStatusChange={changeStatus}
+                onAddHrEmail={addHrEmail}
+                onDelete={removeJob}
+              />
+            </div>
+
+            <div>
+              <HrDirectoryPanel hrEmails={hrEmails} />
+            </div>
+          </div>
+        </main>
+      )}
     </div>
   );
 }

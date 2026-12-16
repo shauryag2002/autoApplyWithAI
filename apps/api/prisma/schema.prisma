@@ -1,0 +1,48 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum SavedJobStatus {
+  PENDING
+  APPLIED
+  ARCHIVED
+}
+
+model User {
+  id        String     @id @default(auto()) @map("_id") @db.ObjectId
+  googleId  String     @unique
+  email     String     @unique
+  name      String?
+  avatarUrl String?
+  savedJobs SavedJob[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model SavedJob {
+  id          String         @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String         @db.ObjectId
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source      String
+  title       String
+  company     String
+  location    String?
+  jobUrl      String?
+  externalUrl String
+  description String?
+  hrEmails    String[]       @default([])
+  status      SavedJobStatus @default(PENDING)
+  notes       String?
+  savedAt     DateTime       @default(now())
+  appliedAt   DateTime?
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([userId, externalUrl])
+  @@index([userId, status])
+}
+

@@ -12,6 +12,14 @@ export default [
     },
   },
   {
+    files: ["*.config.js"],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
+  {
     ignores: [".plasmo/**", "build/**"],
   },
 ];

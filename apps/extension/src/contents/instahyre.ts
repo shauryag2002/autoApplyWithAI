@@ -1,3 +1,4 @@
+import type { CreateSavedJobInput } from "@repo/shared";
 import type { PlasmoCSConfig } from "plasmo";
 import { AutoApply } from "../core/auto-apply";
 import type {
@@ -5,6 +6,7 @@ import type {
   ExtensionMessage,
   ExtensionStatusResponse,
 } from "../core/types";
+import { STORAGE_KEYS } from "../services/storage";
 import { InstahyreStrategy } from "../strategies/instahyre";
 
 export const config: PlasmoCSConfig = {
@@ -12,14 +14,25 @@ export const config: PlasmoCSConfig = {
   run_at: "document_idle",
 };
 
-const STORAGE_KEY = "autoApplyState";
+function saveExternalJob(job: CreateSavedJobInput): Promise<void> {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(
+      { type: "SAVE_EXTERNAL_JOB", job } satisfies ExtensionMessage,
+      () => {
+        resolve();
+      }
+    );
+  });
+}
 
-const strategy = new InstahyreStrategy();
+const strategy = new InstahyreStrategy({
+  onSaveExternalJob: saveExternalJob,
+});
 const autoApply = new AutoApply(strategy);
 
 function persistState(state: AutoApplyState): void {
   if (typeof chrome !== "undefined" && chrome.storage?.local) {
-    void chrome.storage.local.set({ [STORAGE_KEY]: state });
+    void chrome.storage.local.set({ [STORAGE_KEYS.AUTO_APPLY_STATE]: state });
   }
 }
 
@@ -57,4 +70,3 @@ chrome.runtime.onMessage.addListener(
     return false;
   }
 );
-

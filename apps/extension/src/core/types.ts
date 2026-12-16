@@ -1,13 +1,22 @@
+import type { AuthUser, CreateSavedJobInput } from "@repo/shared";
+
 export type JobBoardId = "instahyre" | "wellfound" | "uplers";
 
 export interface JobTarget {
   id: string;
   title?: string;
-  kind: "bulk" | "single" | "card" | "modal";
+  kind: "bulk" | "single" | "card" | "modal" | "external";
   element: HTMLElement;
+  externalUrl?: string;
+  draft?: CreateSavedJobInput;
 }
 
-export type ApplicationOutcomeStatus = "applied" | "skipped" | "completed" | "failed";
+export type ApplicationOutcomeStatus =
+  | "applied"
+  | "saved"
+  | "skipped"
+  | "completed"
+  | "failed";
 
 export interface ApplicationOutcome {
   status: ApplicationOutcomeStatus;
@@ -35,14 +44,14 @@ export interface AutoApplyStrategy {
   /** 3. Locate the next unapplied job or apply control on the page. */
   findNextJob(signal?: AbortSignal): Promise<JobTarget | null>;
 
-  /** 4. Populate any required application inputs before submission. */
+  /** 4. Populate any required application inputs or extract metadata before submitting. */
   fillApplicationForm(
     target: JobTarget,
     profile?: CandidateProfile,
     signal?: AbortSignal
   ): Promise<boolean>;
 
-  /** 5. Execute the submission action and return the application result. */
+  /** 5. Execute the submission (or save external job) and return the outcome. */
   submitApplication(
     target: JobTarget,
     signal?: AbortSignal
@@ -73,19 +82,40 @@ export interface AutoApplyState {
   strategyName: string;
   status: AutoApplyRunStatus;
   appliedCount: number;
+  savedCount: number;
   skippedCount: number;
   lastMessage: string;
   logs: AutoApplyLogEntry[];
 }
 
+export interface LocalSavedJob extends CreateSavedJobInput {
+  localId: string;
+  savedAt: string;
+  synced: boolean;
+}
+
+export interface AuthSession {
+  accessToken: string;
+  user: AuthUser;
+}
+
 export type ExtensionMessage =
   | { type: "GET_STATUS" }
   | { type: "START_AUTO_APPLY"; config?: Partial<AutoApplyConfig> }
-  | { type: "STOP_AUTO_APPLY" };
+  | { type: "STOP_AUTO_APPLY" }
+  | { type: "SAVE_EXTERNAL_JOB"; job: CreateSavedJobInput }
+  | { type: "GET_AUTH_SESSION" }
+  | { type: "GOOGLE_SIGN_IN" }
+  | { type: "GOOGLE_SIGN_OUT" }
+  | { type: "GET_SAVED_SUMMARY" };
 
 export interface ExtensionStatusResponse {
   ok: boolean;
   state?: AutoApplyState;
+  session?: AuthSession | null;
+  savedSummary?: {
+    pendingCount: number;
+    hrEmailCount: number;
+  };
   error?: string;
 }
-

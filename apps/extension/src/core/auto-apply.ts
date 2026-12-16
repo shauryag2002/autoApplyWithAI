@@ -38,6 +38,7 @@ export class AutoApply {
       strategyName: strategy.name,
       status: "idle",
       appliedCount: 0,
+      savedCount: 0,
       skippedCount: 0,
       lastMessage: "Ready to start",
       logs: [],
@@ -70,8 +71,14 @@ export class AutoApply {
     this.config = {
       ...this.config,
       ...config,
-      actionDelayMs: Math.max(500, config.actionDelayMs ?? this.config.actionDelayMs),
-      maxApplications: Math.max(1, config.maxApplications ?? this.config.maxApplications),
+      actionDelayMs: Math.max(
+        500,
+        config.actionDelayMs ?? this.config.actionDelayMs
+      ),
+      maxApplications: Math.max(
+        1,
+        config.maxApplications ?? this.config.maxApplications
+      ),
     };
   }
 
@@ -85,7 +92,9 @@ export class AutoApply {
     this.appendLog("warn", "Auto-apply stopped by user");
   }
 
-  public async start(configOverride?: Partial<AutoApplyConfig>): Promise<AutoApplyState> {
+  public async start(
+    configOverride?: Partial<AutoApplyConfig>
+  ): Promise<AutoApplyState> {
     if (this.isRunning()) {
       return this.getState();
     }
@@ -96,9 +105,7 @@ export class AutoApply {
 
     const currentUrl = window.location.href;
     if (!this.strategy.isSupportedPage(currentUrl)) {
-      this.setState({
-        status: "error",
-      });
+      this.setState({ status: "error" });
       this.appendLog(
         "error",
         `Current page is not supported by ${this.strategy.name}`
@@ -114,6 +121,7 @@ export class AutoApply {
       strategyName: this.strategy.name,
       status: "running",
       appliedCount: 0,
+      savedCount: 0,
       skippedCount: 0,
       lastMessage: `Starting ${this.strategy.name} auto-apply...`,
       logs: [],
@@ -124,13 +132,22 @@ export class AutoApply {
       const initialized = await this.strategy.initialize(signal);
       if (!initialized) {
         this.setState({ status: "completed" });
-        this.appendLog("warn", "No job modal or actionable jobs found on this page.");
+        this.appendLog(
+          "warn",
+          "No job modal or actionable jobs found on this page."
+        );
         return this.getState();
       }
 
-      this.appendLog("info", `${this.strategy.name} initialized; scanning jobs...`);
+      this.appendLog(
+        "info",
+        `${this.strategy.name} initialized; scanning jobs...`
+      );
 
-      while (this.state.appliedCount < this.config.maxApplications) {
+      while (
+        this.state.appliedCount + this.state.savedCount <
+        this.config.maxApplications
+      ) {
         throwIfAborted(signal);
 
         const target = await this.strategy.findNextJob(signal);
@@ -138,7 +155,7 @@ export class AutoApply {
           this.setState({ status: "completed" });
           this.appendLog(
             "success",
-            `All jobs processed. Total applied: ${this.state.appliedCount}`
+            `Finished. Applied: ${this.state.appliedCount}, Saved: ${this.state.savedCount}`
           );
           break;
         }
@@ -167,6 +184,10 @@ export class AutoApply {
           const nextCount = this.state.appliedCount + 1;
           this.setState({ appliedCount: nextCount });
           this.appendLog("success", `[${nextCount}] ${outcome.message}`);
+        } else if (outcome.status === "saved") {
+          const nextSaved = this.state.savedCount + 1;
+          this.setState({ savedCount: nextSaved });
+          this.appendLog("info", `[Saved #${nextSaved}] ${outcome.message}`);
         } else if (outcome.status === "skipped") {
           this.setState({ skippedCount: this.state.skippedCount + 1 });
           this.appendLog("warn", outcome.message);
@@ -185,12 +206,13 @@ export class AutoApply {
 
       if (
         this.state.status === "running" &&
-        this.state.appliedCount >= this.config.maxApplications
+        this.state.appliedCount + this.state.savedCount >=
+          this.config.maxApplications
       ) {
         this.setState({ status: "completed" });
         this.appendLog(
           "info",
-          `Reached max applications limit (${this.config.maxApplications})`
+          `Reached max actions limit (${this.config.maxApplications})`
         );
       }
     } catch (error) {
@@ -244,4 +266,3 @@ export class AutoApply {
     }
   }
 }
-
