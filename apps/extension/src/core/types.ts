@@ -104,6 +104,8 @@ export type ExtensionMessage =
   | { type: "START_AUTO_APPLY"; config?: Partial<AutoApplyConfig> }
   | { type: "STOP_AUTO_APPLY" }
   | { type: "SAVE_EXTERNAL_JOB"; job: CreateSavedJobInput }
+  | { type: "START_EXTERNAL_TAB_CAPTURE" }
+  | { type: "FINISH_EXTERNAL_TAB_CAPTURE"; timeoutMs?: number }
   | { type: "GET_AUTH_SESSION" }
   | { type: "GOOGLE_SIGN_IN" }
   | { type: "GOOGLE_SIGN_OUT" }
@@ -113,6 +115,7 @@ export interface ExtensionStatusResponse {
   ok: boolean;
   state?: AutoApplyState;
   session?: AuthSession | null;
+  capturedUrl?: string | null;
   savedSummary?: {
     pendingCount: number;
     hrEmailCount: number;

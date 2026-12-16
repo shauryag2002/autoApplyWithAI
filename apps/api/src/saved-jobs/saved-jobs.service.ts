@@ -18,6 +18,13 @@ export interface SavedJobsSummaryResponse {
     uniqueHrEmails: number;
   };
   hrEmails: string[];
+  pageInfo: {
+    page: number;
+    limit: number;
+    totalFiltered: number;
+    hasMore: boolean;
+    nextPage: number | null;
+  };
 }
 
 function mergeEmails(existing: string[], incoming: string[]): string[] {
@@ -149,9 +156,14 @@ export class SavedJobsService {
     }
 
     const hrEmails = Array.from(uniqueHrEmails).sort();
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 12;
+    const startIndex = (page - 1) * limit;
+    const paginatedItems = filtered.slice(startIndex, startIndex + limit);
+    const hasMore = startIndex + paginatedItems.length < filtered.length;
 
     return {
-      items: filtered.map(toDto),
+      items: paginatedItems.map(toDto),
       counts: {
         total: allForUser.length,
         pending,
@@ -160,6 +172,13 @@ export class SavedJobsService {
         uniqueHrEmails: hrEmails.length,
       },
       hrEmails,
+      pageInfo: {
+        page,
+        limit,
+        totalFiltered: filtered.length,
+        hasMore,
+        nextPage: hasMore ? page + 1 : null,
+      },
     };
   }
 

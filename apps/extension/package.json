@@ -40,7 +40,8 @@
     "permissions": [
       "activeTab",
       "storage",
-      "identity"
+      "identity",
+      "tabs"
     ],
     "host_permissions": [
       "https://www.instahyre.com/*",

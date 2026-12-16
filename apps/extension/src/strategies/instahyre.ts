@@ -48,6 +48,19 @@ const MODAL_CLOSE_SELECTORS = [
   'button[ng-click*="close"]',
   ".modal-close",
 ];
+const PAGINATION_CONTAINER_SELECTORS = [
+  ".pagination",
+  '[class*="pagination"]',
+  ".facets-main ul.pager",
+];
+const NEXT_PAGE_DIRECT_SELECTORS = [
+  '.pagination li.next:not(.disabled) a',
+  '.pagination li.next:not(.disabled) button',
+  '[ng-click*="nextPage"]:not([disabled])',
+  'a[ng-click*="selectPage"][ng-click*="page + 1"]',
+  'a[ng-click*="setPage"][ng-click*="next"]',
+  'button[ng-click*="next"]:not([disabled])',
+];
 const ALL_MODAL_APPLY_SELECTORS = [
   ...BULK_APPLY_SELECTORS,
   ...NORMAL_APPLY_SELECTORS,
@@ -168,6 +181,9 @@ function resolveDirectExternalUrl(element: HTMLElement): string | null {
 
 export interface InstahyreStrategyOptions {
   onSaveExternalJob?: (job: CreateSavedJobInput) => Promise<void> | void;
+  captureExternalApplyUrl?: (
+    triggerExternalClick: () => void
+  ) => Promise<string | null>;
 }
 
 /**
@@ -178,14 +194,20 @@ export class InstahyreStrategy implements AutoApplyStrategy {
   public readonly id = "instahyre" as const;
   public readonly name = "InstaHyre";
   private sequence = 0;
+  private pageAdvances = 0;
+  private readonly maxPageAdvances = 100;
   private readonly savedModalSignatures = new Set<string>();
-  private readonly visitedViewButtons = new WeakSet<HTMLElement>();
+  private visitedViewButtons = new WeakSet<HTMLElement>();
   private readonly onSaveExternalJob?: (
     job: CreateSavedJobInput
   ) => Promise<void> | void;
+  private readonly captureExternalApplyUrl?: (
+    triggerExternalClick: () => void
+  ) => Promise<string | null>;
 
   constructor(options: InstahyreStrategyOptions = {}) {
     this.onSaveExternalJob = options.onSaveExternalJob;
+    this.captureExternalApplyUrl = options.captureExternalApplyUrl;
   }
 
   /** 1. Check whether the current tab URL is on InstaHyre. */
@@ -205,6 +227,8 @@ export class InstahyreStrategy implements AutoApplyStrategy {
   public async initialize(signal?: AbortSignal): Promise<boolean> {
     throwIfAborted(signal);
     this.savedModalSignatures.clear();
+    this.visitedViewButtons = new WeakSet<HTMLElement>();
+    this.pageAdvances = 0;
 
     if (this.hasActionableModalControl()) {
       return true;
@@ -227,15 +251,31 @@ export class InstahyreStrategy implements AutoApplyStrategy {
     return applyControl !== null;
   }
 
-  /** 3. Find bulk/single apply or external link in modal; if modal is closed, open next job card. */
+  /** 3. Find bulk/single apply or external link in modal; advance cards and pages when done. */
   public async findNextJob(signal?: AbortSignal): Promise<JobTarget | null> {
     throwIfAborted(signal);
 
-    // If modal is closed (e.g. after saving & closing an external job), open the next unvisited card
+    // If modal is open without any actionable apply/external button, close it to advance on list
+    if (this.isModalOpen() && !this.hasActionableModalControl()) {
+      const closeButton = findFirstActionableElement(MODAL_CLOSE_SELECTORS);
+      if (closeButton) {
+        triggerClick(closeButton);
+        await delay(300, signal);
+      }
+    }
+
+    // If modal is closed, open the next unvisited card or paginate to the next page
     while (!this.isModalOpen()) {
-      const nextViewButton = this.findNextViewJobButton();
+      let nextViewButton = this.findNextViewJobButton();
       if (!nextViewButton) {
-        return null;
+        const movedToNextPage = await this.goToNextPage(signal);
+        if (!movedToNextPage) {
+          return null;
+        }
+        nextViewButton = this.findNextViewJobButton();
+        if (!nextViewButton) {
+          return null;
+        }
       }
 
       this.visitedViewButtons.add(nextViewButton);
@@ -244,12 +284,19 @@ export class InstahyreStrategy implements AutoApplyStrategy {
 
       const loadedControl = await waitForActionableElement(
         ALL_MODAL_APPLY_SELECTORS,
-        2500,
+        3500,
         signal,
         (el) => isPositiveApplyButton(el) || isExternalApplyControl(el)
       );
       if (!loadedControl) {
-        return null;
+        if (this.isModalOpen()) {
+          const closeButton = findFirstActionableElement(MODAL_CLOSE_SELECTORS);
+          if (closeButton) {
+            triggerClick(closeButton);
+            await delay(250, signal);
+          }
+        }
+        continue;
       }
 
       // If this card was already saved when the user started with an open modal, close and continue
@@ -353,8 +400,15 @@ export class InstahyreStrategy implements AutoApplyStrategy {
       const modalRoot = this.getModalRoot(target.element);
       const directUrl =
         target.externalUrl ?? resolveDirectExternalUrl(target.element);
-      const draft =
-        target.draft ?? extractInstahyreJobDraft(modalRoot, directUrl);
+
+      let resolvedExternalUrl = directUrl;
+      if (!resolvedExternalUrl && this.captureExternalApplyUrl) {
+        resolvedExternalUrl = await this.captureExternalApplyUrl(() => {
+          triggerClick(target.element);
+        });
+      }
+
+      const draft = extractInstahyreJobDraft(modalRoot, resolvedExternalUrl);
 
       this.savedModalSignatures.add(this.currentModalSignature(modalRoot));
       await this.onSaveExternalJob?.(draft);
@@ -442,9 +496,27 @@ export class InstahyreStrategy implements AutoApplyStrategy {
   }
 
   private findNextViewJobButton(): HTMLElement | null {
-    const isValidViewButton = (element: HTMLElement) =>
-      !this.visitedViewButtons.has(element) &&
-      !(element.textContent ?? "").toLowerCase().includes("not interested");
+    const isValidViewButton = (element: HTMLElement) => {
+      if (this.visitedViewButtons.has(element)) {
+        return false;
+      }
+      if ((element.textContent ?? "").toLowerCase().includes("not interested")) {
+        return false;
+      }
+      const card = element.closest(".employer-block");
+      const cardTitle = card
+        ?.querySelector(".employer-job-name h2.company-name, .employer-job-name")
+        ?.textContent?.trim();
+      if (cardTitle) {
+        for (const sig of this.savedModalSignatures) {
+          const [company = "", title = ""] = sig.split("::");
+          if (company && title && cardTitle.includes(company) && cardTitle.includes(title)) {
+            return false;
+          }
+        }
+      }
+      return true;
+    };
 
     const directMatch = findFirstActionableElement(
       VIEW_JOB_SELECTORS,
@@ -463,6 +535,112 @@ export class InstahyreStrategy implements AutoApplyStrategy {
         button.textContent?.includes("View job")
       ) {
         return button;
+      }
+    }
+
+    return null;
+  }
+
+  private async goToNextPage(signal?: AbortSignal): Promise<boolean> {
+    if (this.pageAdvances >= this.maxPageAdvances) {
+      return false;
+    }
+
+    const nextPageButton = this.findNextPageButton();
+    if (!nextPageButton) {
+      return false;
+    }
+
+    const previousSignature = this.getListPageSignature();
+    this.pageAdvances += 1;
+    nextPageButton.scrollIntoView({ behavior: "smooth", block: "center" });
+    triggerClick(nextPageButton);
+
+    const start = Date.now();
+    while (Date.now() - start < 10000) {
+      throwIfAborted(signal);
+      await delay(250, signal);
+
+      const hasCards =
+        document.querySelectorAll(".employer-block .employer-job-name").length > 0;
+      if (!hasCards) {
+        continue;
+      }
+
+      const nextSignature = this.getListPageSignature();
+      if (nextSignature === previousSignature) {
+        continue;
+      }
+
+      this.visitedViewButtons = new WeakSet<HTMLElement>();
+      if (this.findNextViewJobButton()) {
+        await delay(300, signal);
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private getListPageSignature(): string {
+    const heading =
+      document
+        .querySelector(".candidate-opportunities .heading h5")
+        ?.textContent?.replace(/\s+/g, " ")
+        .trim() ?? "";
+    const cardTitles = Array.from(
+      document.querySelectorAll(".employer-block .employer-job-name")
+    )
+      .slice(0, 3)
+      .map((el) => el.textContent?.trim() ?? "")
+      .join("|");
+    return `${heading}::${cardTitles}`;
+  }
+
+  private findNextPageButton(): HTMLElement | null {
+    const direct = findFirstActionableElement(
+      NEXT_PAGE_DIRECT_SELECTORS,
+      (el) => !el.closest("li.disabled")
+    );
+    if (direct) {
+      return direct;
+    }
+
+    for (const containerSelector of PAGINATION_CONTAINER_SELECTORS) {
+      const container = document.querySelector(containerSelector);
+      if (!container) continue;
+
+      const activeLi = container.querySelector("li.active");
+      const nextSibling = activeLi?.nextElementSibling;
+      if (
+        nextSibling &&
+        !nextSibling.classList.contains("disabled")
+      ) {
+        const clickable = nextSibling.querySelector<HTMLElement>("a, button");
+        if (clickable && isElementVisible(clickable) && !isElementDisabled(clickable)) {
+          return clickable;
+        }
+      }
+
+      const candidates = Array.from(
+        container.querySelectorAll<HTMLElement>("a, button")
+      );
+      for (const candidate of candidates) {
+        if (
+          !isElementVisible(candidate) ||
+          isElementDisabled(candidate) ||
+          candidate.closest("li.disabled")
+        ) {
+          continue;
+        }
+        const text = (candidate.textContent ?? "").trim().toLowerCase();
+        const aria = (candidate.getAttribute("aria-label") ?? "").toLowerCase();
+        if (
+          /^(next|next\s*»|»|>|›)$/i.test(text) ||
+          aria.includes("next")
+        ) {
+          return candidate;
+        }
       }
     }
 

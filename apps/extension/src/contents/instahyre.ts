@@ -14,19 +14,38 @@ export const config: PlasmoCSConfig = {
   run_at: "document_idle",
 };
 
-function saveExternalJob(job: CreateSavedJobInput): Promise<void> {
+function sendRuntimeMessage(
+  message: ExtensionMessage
+): Promise<ExtensionStatusResponse | undefined> {
   return new Promise((resolve) => {
     chrome.runtime.sendMessage(
-      { type: "SAVE_EXTERNAL_JOB", job } satisfies ExtensionMessage,
-      () => {
-        resolve();
+      message,
+      (response?: ExtensionStatusResponse) => {
+        resolve(response);
       }
     );
   });
 }
 
+async function saveExternalJob(job: CreateSavedJobInput): Promise<void> {
+  await sendRuntimeMessage({ type: "SAVE_EXTERNAL_JOB", job });
+}
+
+async function captureExternalApplyUrl(
+  triggerExternalClick: () => void
+): Promise<string | null> {
+  await sendRuntimeMessage({ type: "START_EXTERNAL_TAB_CAPTURE" });
+  triggerExternalClick();
+  const response = await sendRuntimeMessage({
+    type: "FINISH_EXTERNAL_TAB_CAPTURE",
+    timeoutMs: 5500,
+  });
+  return response?.capturedUrl ?? null;
+}
+
 const strategy = new InstahyreStrategy({
   onSaveExternalJob: saveExternalJob,
+  captureExternalApplyUrl,
 });
 const autoApply = new AutoApply(strategy);
 

@@ -28,9 +28,13 @@ export default function HomePage() {
     setStatusFilter,
     search,
     setSearch,
+    hasMore,
+    totalFiltered,
     loading: jobsLoading,
+    loadingMore,
     error: jobsError,
     reload,
+    loadMore,
     changeStatus,
     addHrEmail,
     removeJob,
@@ -93,6 +97,10 @@ export default function HomePage() {
               <SavedJobList
                 items={items}
                 loading={jobsLoading}
+                loadingMore={loadingMore}
+                hasMore={hasMore}
+                totalFiltered={totalFiltered}
+                onLoadMore={loadMore}
                 onStatusChange={changeStatus}
                 onAddHrEmail={addHrEmail}
                 onDelete={removeJob}

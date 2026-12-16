@@ -8,7 +8,7 @@ import type {
 
 const DEFAULT_CONFIG: AutoApplyConfig = {
   actionDelayMs: 2500,
-  maxApplications: 200,
+  maxApplications: 1000,
 };
 
 const MAX_LOG_ENTRIES = 30;
