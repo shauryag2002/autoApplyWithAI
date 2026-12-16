@@ -26,9 +26,16 @@ export interface SavedJobsResponse {
 }
 
 function getApiBaseUrl(): string {
+  if (typeof window === "undefined") {
+    const internalServiceUrl = process.env.API_URL?.replace(/\/$/, "");
+    if (internalServiceUrl) {
+      return new URL("/api", internalServiceUrl).toString();
+    }
+  }
+
   return (
     process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-    "http://localhost:4000/api"
+    (typeof window === "undefined" ? "http://localhost:4000/api" : "/api")
   );
 }
 

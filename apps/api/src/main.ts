@@ -9,9 +9,18 @@ async function bootstrap() {
   const env = getEnv();
   const app = await NestFactory.create(AppModule);
 
-  const allowedOrigins = env.CORS_ORIGINS.split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  const allowedOrigins = new Set(
+    env.CORS_ORIGINS.split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean)
+  );
+
+  if (process.env.VERCEL_URL) {
+    allowedOrigins.add(`https://${process.env.VERCEL_URL}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    allowedOrigins.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  }
 
   app.enableCors({
     origin: (
@@ -20,7 +29,7 @@ async function bootstrap() {
     ) => {
       if (
         !origin ||
-        allowedOrigins.includes(origin) ||
+        allowedOrigins.has(origin) ||
         origin.startsWith("chrome-extension://")
       ) {
         callback(null, true);
