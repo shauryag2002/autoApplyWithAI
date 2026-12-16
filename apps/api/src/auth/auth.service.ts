@@ -35,20 +35,27 @@ export class AuthService {
     const profile = input.idToken
       ? await this.verifyIdToken(input.idToken)
       : await this.verifyAccessToken(input.accessToken!);
-    const user = await this.prisma.user.upsert({
+    const existingUser = await this.prisma.user.findUnique({
       where: { googleId: profile.googleId },
-      update: {
-        email: profile.email,
-        name: profile.name,
-        avatarUrl: profile.avatarUrl,
-      },
-      create: {
-        googleId: profile.googleId,
-        email: profile.email,
-        name: profile.name,
-        avatarUrl: profile.avatarUrl,
-      },
     });
+
+    const user = existingUser
+      ? await this.prisma.user.update({
+          where: { id: existingUser.id },
+          data: {
+            email: profile.email,
+            name: profile.name,
+            avatarUrl: profile.avatarUrl,
+          },
+        })
+      : await this.prisma.user.create({
+          data: {
+            googleId: profile.googleId,
+            email: profile.email,
+            name: profile.name,
+            avatarUrl: profile.avatarUrl,
+          },
+        });
 
     const accessToken = await this.jwtService.signAsync({
       sub: user.id,
