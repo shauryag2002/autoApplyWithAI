@@ -6,7 +6,7 @@ import type {
 
 export function getApiBaseUrl(): string {
   return (
-    process.env.PLASMO_PUBLIC_API_URL?.replace(/\/$/, "") ||
+    process.env.PLASMO_PUBLIC_API_URL ||
     "http://localhost:4000/api"
   );
 }
