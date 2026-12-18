@@ -1,10 +1,32 @@
 import type {
   AuthResponse,
   AuthUser,
+  AutofillResumeRequest,
+  AutofillResumeResponse,
   SavedJobDto,
   SavedJobStatus,
+  UpdateProfileInput,
   UpdateSavedJobInput,
+  UserProfileDto,
 } from "@repo/shared";
+
+export class ApiRequestError extends Error {
+  public readonly status: number;
+  public readonly code?: string;
+  public readonly requiresUserApiKey: boolean;
+
+  constructor(
+    message: string,
+    status: number,
+    options?: { code?: string; requiresUserApiKey?: boolean }
+  ) {
+    super(message);
+    this.name = "ApiRequestError";
+    this.status = status;
+    this.code = options?.code;
+    this.requiresUserApiKey = Boolean(options?.requiresUserApiKey);
+  }
+}
 
 export interface SavedJobsResponse {
   items: SavedJobDto[];
@@ -55,7 +77,29 @@ async function requestJson<T>(
 
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(text || `Request failed (${response.status})`);
+    let parsed: {
+      message?: string | string[];
+      code?: string;
+      requiresUserApiKey?: boolean;
+    } | null = null;
+    try {
+      parsed = JSON.parse(text) as {
+        message?: string | string[];
+        code?: string;
+        requiresUserApiKey?: boolean;
+      };
+    } catch {
+      parsed = null;
+    }
+
+    const message = Array.isArray(parsed?.message)
+      ? parsed.message.join(", ")
+      : parsed?.message || text || `Request failed (${response.status})`;
+
+    throw new ApiRequestError(message, response.status, {
+      code: parsed?.code,
+      requiresUserApiKey: parsed?.requiresUserApiKey,
+    });
   }
 
   return (await response.json()) as T;
@@ -119,6 +163,32 @@ export function deleteSavedJob(
   return requestJson<{ deleted: true }>(`/saved-jobs/${id}`, {
     method: "DELETE",
     token,
+  });
+}
+
+export function fetchProfile(token: string): Promise<UserProfileDto> {
+  return requestJson<UserProfileDto>("/profile", { token });
+}
+
+export function updateProfile(
+  token: string,
+  input: UpdateProfileInput
+): Promise<UserProfileDto> {
+  return requestJson<UserProfileDto>("/profile", {
+    method: "PATCH",
+    token,
+    body: JSON.stringify(input),
+  });
+}
+
+export function autofillProfileFromResume(
+  token: string,
+  input: AutofillResumeRequest
+): Promise<AutofillResumeResponse> {
+  return requestJson<AutofillResumeResponse>("/profile/autofill-resume", {
+    method: "POST",
+    token,
+    body: JSON.stringify(input),
   });
 }
 

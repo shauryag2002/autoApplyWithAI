@@ -1,12 +1,14 @@
 import "reflect-metadata";
 import { Logger } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 import { getEnv } from "./common/env";
 
 async function bootstrap() {
   const env = getEnv();
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.useBodyParser("json", { limit: "10mb" });
 
   const allowedOrigins = new Set(
     env.CORS_ORIGINS.split(",")
