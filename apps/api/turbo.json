@@ -9,6 +9,8 @@
         "JWT_SECRET",
         "GOOGLE_CLIENT_ID",
         "CORS_ORIGINS",
+        "ENCRYPTION_KEY",
+        "SYSTEM_GEMINI_API_KEY",
         "PORT"
       ]
     }

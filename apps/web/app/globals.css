@@ -7,3 +7,47 @@ body {
   color: #fafafa;
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
 }
+
+.driver-popover.autoapply-tour-popover {
+  background-color: #18181b;
+  color: #fafafa;
+  border: 1px solid #27272a;
+  border-radius: 0.75rem;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+}
+
+.driver-popover.autoapply-tour-popover .driver-popover-title {
+  color: #34d399;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.driver-popover.autoapply-tour-popover .driver-popover-description {
+  color: #d4d4d8;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.driver-popover.autoapply-tour-popover .driver-popover-progress-text {
+  color: #a1a1aa;
+}
+
+.driver-popover.autoapply-tour-popover button {
+  background-color: #27272a;
+  color: #f4f4f5;
+  border: 1px solid #3f3f46;
+  text-shadow: none;
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.75rem;
+}
+
+.driver-popover.autoapply-tour-popover button.driver-popover-next-btn {
+  background-color: #059669;
+  border-color: #10b981;
+  color: #ffffff;
+}
+
+.driver-popover.autoapply-tour-popover .driver-popover-arrow {
+  border-color: #18181b;
+}

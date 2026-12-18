@@ -9,6 +9,12 @@ const EnvSchema = z.object({
     .string()
     .optional()
     .default("http://localhost:3000,http://127.0.0.1:3000"),
+  ENCRYPTION_KEY: z
+    .string()
+    .min(16)
+    .optional()
+    .default("dev-only-encryption-secret-32chars"),
+  SYSTEM_GEMINI_API_KEY: z.string().optional().default(""),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

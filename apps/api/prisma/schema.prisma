@@ -14,14 +14,72 @@ enum SavedJobStatus {
 }
 
 model User {
-  id        String     @id @default(auto()) @map("_id") @db.ObjectId
-  googleId  String     @unique
-  email     String     @unique
+  id        String       @id @default(auto()) @map("_id") @db.ObjectId
+  googleId  String       @unique
+  email     String       @unique
   name      String?
   avatarUrl String?
   savedJobs SavedJob[]
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  profile   UserProfile?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+enum GeminiKeyStatus {
+  NONE
+  ACTIVE
+  EXHAUSTED
+  INVALID
+}
+
+model UserProfile {
+  id                   String          @id @default(auto()) @map("_id") @db.ObjectId
+  userId               String          @unique @db.ObjectId
+  user                 User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName             String?
+  phone                String?
+  headline             String?
+  targetRoles          String[]        @default([])
+  yearsOfExperience    Float?
+  skills               String[]        @default([])
+  highlights           String[]        @default([])
+  expectedSalary       String?
+  preferredLocations   String[]        @default([])
+  remoteOnly           Boolean         @default(false)
+  workMode             String          @default("any")
+  resumeDriveUrl       String?
+  resumeFileName       String?
+  portfolioUrl         String?
+  githubUrl            String?
+  linkedinUrl          String?
+  leetcodeUrl          String?
+  availabilityNote     String?
+  experienceSummary    String?
+  telegramChannels     String[]        @default(["https://t.me/merntech"])
+  emailTone            String          @default("professional")
+  dailyLimit           Int             @default(15)
+  scheduleHour         Int             @default(8)
+  timezone             String          @default("Asia/Kolkata")
+  additionalInfo       String?
+  customSystemPrompt   String?
+  geminiApiKeyEncrypted String?
+  geminiKeyStatus      GeminiKeyStatus @default(NONE)
+  geminiKeyExhaustedAt DateTime?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+}
+
+model GeminiKeyPool {
+  id              String          @id @default(auto()) @map("_id") @db.ObjectId
+  label           String?
+  keyEncrypted    String
+  status          GeminiKeyStatus @default(ACTIVE)
+  lastUsedAt      DateTime?
+  exhaustedAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([status])
 }
 
 model SavedJob {
