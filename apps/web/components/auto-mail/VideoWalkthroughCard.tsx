@@ -1,13 +1,16 @@
 "use client";
 
-import { Clock, PlayCircle, Send, Sparkles } from "lucide-react";
+import { Clock, ExternalLink, PlayCircle, Send, Sparkles } from "lucide-react";
+
+const DEFAULT_VIDEO_EMBED_URL = "https://www.youtube.com/embed/J27JjZiu_Ro?rel=0";
+const DEFAULT_VIDEO_WATCH_URL = "https://youtu.be/J27JjZiu_Ro";
 
 interface VideoWalkthroughCardProps {
   videoEmbedUrl?: string;
 }
 
 export function VideoWalkthroughCard({
-  videoEmbedUrl,
+  videoEmbedUrl = DEFAULT_VIDEO_EMBED_URL,
 }: VideoWalkthroughCardProps) {
   return (
     <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-4">
@@ -62,13 +65,32 @@ export function VideoWalkthroughCard({
       </div>
 
       {videoEmbedUrl ? (
-        <div className="aspect-video w-full overflow-hidden rounded-lg border border-zinc-800 bg-black">
-          <iframe
-            src={videoEmbedUrl}
-            title="Auto-Mail Setup Video Walkthrough"
-            allowFullScreen
-            className="h-full w-full"
-          />
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+            <span className="inline-flex items-center gap-1.5 font-medium text-zinc-200">
+              <PlayCircle className="h-3.5 w-3.5 text-emerald-400" />
+              Video Walkthrough: Complete setup in under 3 minutes
+            </span>
+            <a
+              href={DEFAULT_VIDEO_WATCH_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400 hover:text-emerald-300"
+            >
+              Watch on YouTube
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+
+          <div className="aspect-video w-full overflow-hidden rounded-lg border border-zinc-800 bg-black">
+            <iframe
+              src={videoEmbedUrl}
+              title="Daily Auto-Mail Setup (8 AM Drafts → 9 AM Send)"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              className="h-full w-full"
+            />
+          </div>
         </div>
       ) : (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-zinc-700 bg-zinc-950/60 px-4 py-3 text-xs text-zinc-400">
@@ -76,8 +98,7 @@ export function VideoWalkthroughCard({
             <PlayCircle className="h-4 w-4 shrink-0 text-zinc-500" />
             <span>
               <strong>Video Walkthrough:</strong> Follow Steps 1 &amp; 2 below
-              to finish setup in under 3 minutes (walkthrough video embed coming
-              soon).
+              to finish setup in under 3 minutes.
             </span>
           </div>
         </div>
