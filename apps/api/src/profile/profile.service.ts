@@ -1,7 +1,14 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import {
+  answerScreeningQuestion,
+  DEFAULT_SCREENING_ANSWERS,
+  type AnswerQuestionRequest,
+  type AnswerQuestionResponse,
   type EmailTone,
   type GeminiKeyStatus,
+  type ScreeningAnswerItem,
+  type ScreeningCategory,
+  type SkillExperienceItem,
   type UpdateProfileInput,
   type UserProfileDto,
   type WorkMode,
@@ -34,6 +41,7 @@ export class ProfileService {
         data: {
           userId,
           fullName: user.name ?? null,
+          screeningAnswers: DEFAULT_SCREENING_ANSWERS,
         },
       });
     }
@@ -63,7 +71,11 @@ export class ProfileService {
     if (input.skills !== undefined) data.skills = cleanList(input.skills);
     if (input.highlights !== undefined) data.highlights = cleanList(input.highlights);
     if (input.expectedSalary !== undefined) data.expectedSalary = emptyToNull(input.expectedSalary);
+    if (input.currentSalary !== undefined) data.currentSalary = emptyToNull(input.currentSalary);
+    if (input.noticePeriod !== undefined) data.noticePeriod = emptyToNull(input.noticePeriod);
+    if (input.currentLocation !== undefined) data.currentLocation = emptyToNull(input.currentLocation);
     if (input.preferredLocations !== undefined) data.preferredLocations = cleanList(input.preferredLocations);
+    if (input.willingToRelocate !== undefined) data.willingToRelocate = input.willingToRelocate;
     if (input.workMode !== undefined) {
       data.workMode = input.workMode;
       data.remoteOnly = input.workMode === "remote";
@@ -71,14 +83,22 @@ export class ProfileService {
       data.remoteOnly = input.remoteOnly;
       data.workMode = input.remoteOnly ? "remote" : "any";
     }
+    if (input.workAuthorization !== undefined) data.workAuthorization = emptyToNull(input.workAuthorization);
+    if (input.educationSummary !== undefined) data.educationSummary = emptyToNull(input.educationSummary);
     if (input.resumeDriveUrl !== undefined) data.resumeDriveUrl = emptyToNull(input.resumeDriveUrl);
     if (input.resumeFileName !== undefined) data.resumeFileName = emptyToNull(input.resumeFileName);
+    if (input.resumeText !== undefined) data.resumeText = emptyToNull(input.resumeText);
     if (input.portfolioUrl !== undefined) data.portfolioUrl = emptyToNull(input.portfolioUrl);
     if (input.githubUrl !== undefined) data.githubUrl = emptyToNull(input.githubUrl);
     if (input.linkedinUrl !== undefined) data.linkedinUrl = emptyToNull(input.linkedinUrl);
     if (input.leetcodeUrl !== undefined) data.leetcodeUrl = emptyToNull(input.leetcodeUrl);
     if (input.availabilityNote !== undefined) data.availabilityNote = emptyToNull(input.availabilityNote);
     if (input.experienceSummary !== undefined) data.experienceSummary = emptyToNull(input.experienceSummary);
+    if (input.skillExperiences !== undefined) data.skillExperiences = input.skillExperiences;
+    if (input.screeningAnswers !== undefined) data.screeningAnswers = input.screeningAnswers;
+    if (input.aiFallbackEnabled !== undefined) data.aiFallbackEnabled = input.aiFallbackEnabled;
+    if (input.skipKeywords !== undefined) data.skipKeywords = cleanList(input.skipKeywords);
+    if (input.skipCompanies !== undefined) data.skipCompanies = cleanList(input.skipCompanies);
     if (input.telegramChannels !== undefined) data.telegramChannels = cleanList(input.telegramChannels);
     if (input.emailTone !== undefined) data.emailTone = input.emailTone;
     if (input.dailyLimit !== undefined) data.dailyLimit = input.dailyLimit;
@@ -123,6 +143,66 @@ export class ProfileService {
     return this.mapProfileToDto(user.email, saved);
   }
 
+  public async answerQuestion(
+    userId: string,
+    input: AnswerQuestionRequest
+  ): Promise<AnswerQuestionResponse> {
+    const profile = await this.getProfile(userId);
+    const deterministic = answerScreeningQuestion(
+      input.question,
+      profile,
+      input.options
+    );
+
+    if (deterministic.matched && deterministic.answer) {
+      return {
+        matched: true,
+        answer: deterministic.answer,
+        source: deterministic.source,
+        matchedRule: deterministic.matchedRule,
+      };
+    }
+
+    if (!profile.aiFallbackEnabled) {
+      return { matched: false, answer: null, source: "none" };
+    }
+
+    const summary = [
+      `Name: ${profile.fullName ?? "Candidate"}`,
+      `Headline: ${profile.headline ?? "Developer"} (${profile.yearsOfExperience ?? 0} yrs)`,
+      `Current CTC: ${profile.currentSalary ?? "N/A"} | Expected CTC: ${profile.expectedSalary ?? "N/A"} | Notice: ${profile.noticePeriod ?? "N/A"}`,
+      `Location: ${profile.currentLocation ?? "N/A"} | Relocate: ${profile.willingToRelocate ? "Yes" : "No"}`,
+      `Education: ${profile.educationSummary ?? "N/A"}`,
+      `Skills: ${profile.skills.join(", ")}`,
+      profile.highlights.length ? `Highlights:\n- ${profile.highlights.join("\n- ")}` : "",
+      profile.resumeText ? `Resume:\n${profile.resumeText.slice(0, 6000)}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const aiAnswer = await this.geminiService.answerScreeningQuestionWithAi(
+      userId,
+      {
+        question: input.question,
+        profileSummary: summary,
+        options: input.options,
+        jobTitle: input.jobTitle,
+        company: input.company,
+      }
+    );
+
+    if (aiAnswer) {
+      return {
+        matched: true,
+        answer: aiAnswer,
+        source: "ai",
+        matchedRule: "gemini-fallback",
+      };
+    }
+
+    return { matched: false, answer: null, source: "none" };
+  }
+
   private async mapProfileToDto(
     email: string,
     profile: {
@@ -136,17 +216,35 @@ export class ProfileService {
       skills: string[];
       highlights: string[];
       expectedSalary: string | null;
+      currentSalary: string | null;
+      noticePeriod: string | null;
+      currentLocation: string | null;
       preferredLocations: string[];
+      willingToRelocate: boolean | null;
       remoteOnly: boolean;
       workMode: string;
+      workAuthorization: string | null;
+      educationSummary: string | null;
       resumeDriveUrl: string | null;
       resumeFileName: string | null;
+      resumeText: string | null;
       portfolioUrl: string | null;
       githubUrl: string | null;
       linkedinUrl: string | null;
       leetcodeUrl: string | null;
       availabilityNote: string | null;
       experienceSummary: string | null;
+      skillExperiences: Array<{ skill: string; years: number }>;
+      screeningAnswers: Array<{
+        id: string;
+        question: string;
+        answer: string;
+        category: string;
+        keywords: string[];
+      }>;
+      aiFallbackEnabled: boolean | null;
+      skipKeywords: string[];
+      skipCompanies: string[];
       telegramChannels: string[];
       emailTone: string;
       dailyLimit: number;
@@ -199,17 +297,38 @@ export class ProfileService {
       skills: profile.skills,
       highlights: profile.highlights,
       expectedSalary: profile.expectedSalary,
+      currentSalary: profile.currentSalary,
+      noticePeriod: profile.noticePeriod,
+      currentLocation: profile.currentLocation,
       preferredLocations: profile.preferredLocations,
+      willingToRelocate: profile.willingToRelocate ?? true,
       remoteOnly: profile.remoteOnly,
       workMode,
+      workAuthorization: profile.workAuthorization,
+      educationSummary: profile.educationSummary,
       resumeDriveUrl: profile.resumeDriveUrl,
       resumeFileName: profile.resumeFileName,
+      resumeText: profile.resumeText,
       portfolioUrl: profile.portfolioUrl,
       githubUrl: profile.githubUrl,
       linkedinUrl: profile.linkedinUrl,
       leetcodeUrl: profile.leetcodeUrl,
       availabilityNote: profile.availabilityNote,
       experienceSummary: profile.experienceSummary,
+      skillExperiences: (profile.skillExperiences ?? []) as SkillExperienceItem[],
+      screeningAnswers:
+        profile.screeningAnswers && profile.screeningAnswers.length > 0
+          ? profile.screeningAnswers.map((item) => ({
+              id: item.id,
+              question: item.question,
+              answer: item.answer,
+              category: (item.category || "custom") as ScreeningCategory,
+              keywords: item.keywords ?? [],
+            }))
+          : (DEFAULT_SCREENING_ANSWERS as ScreeningAnswerItem[]),
+      aiFallbackEnabled: profile.aiFallbackEnabled ?? false,
+      skipKeywords: profile.skipKeywords ?? [],
+      skipCompanies: profile.skipCompanies ?? [],
       telegramChannels: profile.telegramChannels,
       emailTone: tone,
       dailyLimit: profile.dailyLimit,

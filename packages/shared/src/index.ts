@@ -1,6 +1,12 @@
 import { z } from "zod";
+import {
+  ScreeningAnswerItemSchema,
+  SkillExperienceItemSchema,
+} from "./screening";
 
-export const JobSourceSchema = z.enum(["instahyre", "wellfound", "uplers"]);
+export * from "./screening";
+
+export const JobSourceSchema = z.enum(["instahyre", "naukri", "wellfound", "uplers"]);
 export type JobSource = z.infer<typeof JobSourceSchema>;
 
 export const SavedJobStatusSchema = z.enum(["PENDING", "APPLIED", "ARCHIVED"]);
@@ -109,17 +115,29 @@ export const UserProfileSchema = z.object({
   skills: z.array(z.string()),
   highlights: z.array(z.string()),
   expectedSalary: z.string().nullable().optional(),
+  currentSalary: z.string().nullable().optional(),
+  noticePeriod: z.string().nullable().optional(),
+  currentLocation: z.string().nullable().optional(),
   preferredLocations: z.array(z.string()),
+  willingToRelocate: z.boolean().default(true),
   remoteOnly: z.boolean(),
   workMode: WorkModeSchema.default("any"),
+  workAuthorization: z.string().nullable().optional(),
+  educationSummary: z.string().nullable().optional(),
   resumeDriveUrl: z.string().nullable().optional(),
   resumeFileName: z.string().nullable().optional(),
+  resumeText: z.string().nullable().optional(),
   portfolioUrl: z.string().nullable().optional(),
   githubUrl: z.string().nullable().optional(),
   linkedinUrl: z.string().nullable().optional(),
   leetcodeUrl: z.string().nullable().optional(),
   availabilityNote: z.string().nullable().optional(),
   experienceSummary: z.string().nullable().optional(),
+  skillExperiences: z.array(SkillExperienceItemSchema).default([]),
+  screeningAnswers: z.array(ScreeningAnswerItemSchema).default([]),
+  aiFallbackEnabled: z.boolean().default(false),
+  skipKeywords: z.array(z.string()).default([]),
+  skipCompanies: z.array(z.string()).default([]),
   telegramChannels: z.array(z.string()),
   emailTone: EmailToneSchema,
   dailyLimit: z.number().int().min(1).max(100),
@@ -146,17 +164,29 @@ export const UpdateProfileSchema = z.object({
   skills: z.array(z.string().trim().min(1).max(60)).max(50).optional(),
   highlights: z.array(z.string().trim().min(1).max(400)).max(15).optional(),
   expectedSalary: z.string().trim().max(80).nullable().optional(),
+  currentSalary: z.string().trim().max(80).nullable().optional(),
+  noticePeriod: z.string().trim().max(80).nullable().optional(),
+  currentLocation: z.string().trim().max(120).nullable().optional(),
   preferredLocations: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
+  willingToRelocate: z.boolean().optional(),
   remoteOnly: z.boolean().optional(),
   workMode: WorkModeSchema.optional(),
+  workAuthorization: z.string().trim().max(160).nullable().optional(),
+  educationSummary: z.string().trim().max(300).nullable().optional(),
   resumeDriveUrl: OptionalUrlSchema,
   resumeFileName: z.string().trim().max(160).nullable().optional(),
+  resumeText: z.string().trim().max(15000).nullable().optional(),
   portfolioUrl: OptionalUrlSchema,
   githubUrl: OptionalUrlSchema,
   linkedinUrl: OptionalUrlSchema,
   leetcodeUrl: OptionalUrlSchema,
   availabilityNote: z.string().trim().max(300).nullable().optional(),
   experienceSummary: z.string().trim().max(500).nullable().optional(),
+  skillExperiences: z.array(SkillExperienceItemSchema).max(50).optional(),
+  screeningAnswers: z.array(ScreeningAnswerItemSchema).max(100).optional(),
+  aiFallbackEnabled: z.boolean().optional(),
+  skipKeywords: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
+  skipCompanies: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
   telegramChannels: z.array(z.string().trim().min(1).max(120)).max(30).optional(),
   emailTone: EmailToneSchema.optional(),
   dailyLimit: z.number().int().min(1).max(100).optional(),
@@ -190,7 +220,11 @@ export const AutofillResumeResultSchema = z.object({
   skills: z.array(z.string()).default([]),
   highlights: z.array(z.string()).default([]),
   expectedSalary: z.string().nullable().optional(),
+  currentSalary: z.string().nullable().optional(),
+  noticePeriod: z.string().nullable().optional(),
+  currentLocation: z.string().nullable().optional(),
   preferredLocations: z.array(z.string()).default([]),
+  educationSummary: z.string().nullable().optional(),
   portfolioUrl: z.string().nullable().optional(),
   githubUrl: z.string().nullable().optional(),
   linkedinUrl: z.string().nullable().optional(),
@@ -198,8 +232,25 @@ export const AutofillResumeResultSchema = z.object({
   experienceSummary: z.string().nullable().optional(),
   availabilityNote: z.string().nullable().optional(),
   additionalInfo: z.string().nullable().optional(),
+  resumeText: z.string().nullable().optional(),
+  skillExperiences: z.array(SkillExperienceItemSchema).default([]),
 });
 export type AutofillResumeResult = z.infer<typeof AutofillResumeResultSchema>;
+
+export const AnswerQuestionRequestSchema = z.object({
+  question: z.string().trim().min(1).max(1000),
+  options: z.array(z.string().trim().min(1).max(200)).max(30).optional(),
+  jobTitle: z.string().trim().max(200).optional(),
+  company: z.string().trim().max(200).optional(),
+});
+export type AnswerQuestionRequest = z.infer<typeof AnswerQuestionRequestSchema>;
+
+export interface AnswerQuestionResponse {
+  matched: boolean;
+  answer: string | null;
+  source: "skill" | "profile" | "golden_qa" | "option" | "ai" | "none";
+  matchedRule?: string;
+}
 
 export interface AutofillResumeResponse {
   parsed: AutofillResumeResult;

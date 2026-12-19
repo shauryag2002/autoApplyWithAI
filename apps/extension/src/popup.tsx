@@ -7,6 +7,7 @@ import SpotlightCard from "./components/SpotlightCard";
 import { ActivityLog } from "./components/popup/ActivityLog";
 import { AuthBar } from "./components/popup/AuthBar";
 import { ControlPanel } from "./components/popup/ControlPanel";
+import { NaukriDailyBoostCard } from "./components/popup/NaukriDailyBoostCard";
 import { SavedJobsBanner } from "./components/popup/SavedJobsBanner";
 import { StatsGrid } from "./components/popup/StatsGrid";
 import { Badge } from "./components/ui/badge";
@@ -17,6 +18,9 @@ import type {
   AutoApplyState,
   ExtensionMessage,
   ExtensionStatusResponse,
+  NaukriUpdaterConfig,
+  NaukriUpdaterSnapshot,
+  NaukriUpdaterStatus,
 } from "./core/types";
 import { cn } from "./lib/utils";
 import { getDashboardUrl } from "./services/api";
@@ -24,6 +28,7 @@ import { STORAGE_KEYS } from "./services/storage";
 
 const INSTAHYRE_OPPORTUNITIES_URL =
   "https://www.instahyre.com/candidate/opportunities/?matching=true";
+const NAUKRI_JOBS_URL = "https://www.naukri.com/jobs";
 
 const STATUS_BADGE_CLASSES: Record<AutoApplyState["status"], string> = {
   idle: "border-zinc-700 bg-zinc-900 text-zinc-300",
@@ -44,6 +49,8 @@ function IndexPopup() {
     pendingCount: 0,
     hrEmailCount: 0,
   });
+  const [naukriUpdater, setNaukriUpdater] =
+    useState<NaukriUpdaterSnapshot | null>(null);
   const [delayMs, setDelayMs] = useState<number>(2500);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +62,7 @@ function IndexPopup() {
         (response?: ExtensionStatusResponse) => {
           if (chrome.runtime.lastError) {
             setError(
-              "Content script is not ready yet. Reload the InstaHyre page and try again."
+              "Content script is not ready yet. Reload the job board page and try again."
             );
             return;
           }
@@ -124,6 +131,12 @@ function IndexPopup() {
       }
     });
 
+    sendToBackground({ type: "GET_NAUKRI_UPDATER_STATE" }, (res) => {
+      if (res?.naukriUpdater) {
+        setNaukriUpdater(res.naukriUpdater);
+      }
+    });
+
     const handleStorageChange = (
       changes: Record<string, chrome.storage.StorageChange>,
       areaName: string
@@ -143,6 +156,29 @@ function IndexPopup() {
             setSavedSummary(res.savedSummary);
           }
         });
+      }
+      if (
+        changes[STORAGE_KEYS.NAUKRI_UPDATER_CONFIG] ||
+        changes[STORAGE_KEYS.NAUKRI_UPDATER_STATUS]
+      ) {
+        setNaukriUpdater((prev) => ({
+          config:
+            (changes[STORAGE_KEYS.NAUKRI_UPDATER_CONFIG]?.newValue as
+              | NaukriUpdaterConfig
+              | undefined) ??
+            prev?.config ?? {
+              enabled: false,
+              hour: 9,
+              minute: 0,
+              mode: "headline",
+            },
+          status:
+            (changes[STORAGE_KEYS.NAUKRI_UPDATER_STATUS]?.newValue as
+              | NaukriUpdaterStatus
+              | undefined) ??
+            prev?.status ??
+            {},
+        }));
       }
     };
 
@@ -189,8 +225,31 @@ function IndexPopup() {
     chrome.tabs.create({ url: INSTAHYRE_OPPORTUNITIES_URL });
   };
 
+  const handleOpenNaukri = () => {
+    chrome.tabs.create({ url: NAUKRI_JOBS_URL });
+  };
+
   const handleOpenDashboard = () => {
     chrome.tabs.create({ url: getDashboardUrl() });
+  };
+
+  const handleUpdateNaukriConfig = (patch: Partial<NaukriUpdaterConfig>) => {
+    sendToBackground(
+      { type: "UPDATE_NAUKRI_UPDATER_CONFIG", patch },
+      (res) => {
+        if (res?.naukriUpdater) {
+          setNaukriUpdater(res.naukriUpdater);
+        }
+      }
+    );
+  };
+
+  const handleRunNaukriRefreshNow = () => {
+    sendToBackground({ type: "RUN_NAUKRI_PROFILE_REFRESH_NOW" }, (res) => {
+      if (res?.naukriUpdater) {
+        setNaukriUpdater(res.naukriUpdater);
+      }
+    });
   };
 
   const isRunning = state?.status === "running";
@@ -243,21 +302,31 @@ function IndexPopup() {
             intensity={0.22}
             className="!rounded-xl !p-3.5">
             <p className="mb-2.5 text-xs leading-relaxed text-zinc-300">
-              Open an InstaHyre opportunities page to run auto-apply and save
-              external company-site jobs.
+              Open a supported job board (InstaHyre or Naukri) to run auto-apply
+              and save external company-site jobs.
             </p>
             {tabUrl ? (
               <p className="mb-3 break-all rounded-md border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-[11px] text-zinc-400">
                 {tabUrl}
               </p>
             ) : null}
-            <Button
-              type="button"
-              onClick={handleOpenInstahyre}
-              className="w-full bg-blue-600 text-xs font-semibold text-white hover:bg-blue-500">
-              <ExternalLink className="h-3.5 w-3.5" />
-              Open InstaHyre Opportunities
-            </Button>
+            <div className="space-y-2">
+              <Button
+                type="button"
+                onClick={handleOpenInstahyre}
+                className="w-full bg-blue-600 text-xs font-semibold text-white hover:bg-blue-500">
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open InstaHyre Opportunities
+              </Button>
+              <Button
+                type="button"
+                onClick={handleOpenNaukri}
+                variant="outline"
+                className="w-full border-zinc-700 bg-zinc-900 text-xs font-semibold text-zinc-100 hover:bg-zinc-800">
+                <ExternalLink className="h-3.5 w-3.5 text-emerald-400" />
+                Open Naukri Jobs
+              </Button>
+            </div>
           </SpotlightCard>
 
           <SavedJobsBanner
@@ -297,6 +366,13 @@ function IndexPopup() {
           <ActivityLog logs={state?.logs ?? []} />
         </div>
       )}
+
+      <NaukriDailyBoostCard
+        snapshot={naukriUpdater}
+        onUpdateConfig={handleUpdateNaukriConfig}
+        onRunNow={handleRunNaukriRefreshNow}
+        onSnapshotUpdated={setNaukriUpdater}
+      />
     </div>
   );
 }

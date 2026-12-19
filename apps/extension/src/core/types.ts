@@ -1,6 +1,12 @@
-import type { AuthUser, CreateSavedJobInput } from "@repo/shared";
+import type {
+  AnswerQuestionRequest,
+  AnswerQuestionResponse,
+  AuthUser,
+  CreateSavedJobInput,
+  UserProfileDto,
+} from "@repo/shared";
 
-export type JobBoardId = "instahyre" | "wellfound" | "uplers";
+export type JobBoardId = "instahyre" | "naukri" | "wellfound" | "uplers";
 
 export interface JobTarget {
   id: string;
@@ -99,23 +105,94 @@ export interface AuthSession {
   user: AuthUser;
 }
 
+export type NaukriUpdaterMode = "headline" | "resume" | "both";
+
+export interface NaukriUpdaterConfig {
+  enabled: boolean;
+  hour: number;
+  minute: number;
+  mode: NaukriUpdaterMode;
+  resumeFileName?: string;
+  resumeFileSize?: number;
+  resumeUploadedAt?: string;
+}
+
+export interface NaukriUpdaterStatus {
+  isRunning?: boolean;
+  lastRunAt?: string;
+  lastResult?: "success" | "skipped" | "error";
+  lastMessage?: string;
+  nextRunAt?: string;
+}
+
+export interface NaukriUpdaterSnapshot {
+  config: NaukriUpdaterConfig;
+  status: NaukriUpdaterStatus;
+}
+
 export type ExtensionMessage =
   | { type: "GET_STATUS" }
   | { type: "START_AUTO_APPLY"; config?: Partial<AutoApplyConfig> }
   | { type: "STOP_AUTO_APPLY" }
   | { type: "SAVE_EXTERNAL_JOB"; job: CreateSavedJobInput }
-  | { type: "START_EXTERNAL_TAB_CAPTURE" }
+  | {
+      type: "START_EXTERNAL_TAB_CAPTURE";
+      restoreFocus?: boolean;
+      pendingJobDraft?: CreateSavedJobInput;
+    }
   | { type: "FINISH_EXTERNAL_TAB_CAPTURE"; timeoutMs?: number }
+  | {
+      type: "RESOLVE_AND_OPEN_CAREER_URL";
+      targetUrl: string;
+      draft: CreateSavedJobInput;
+      waitMs?: number;
+    }
+  | {
+      type: "PROCESS_NAUKRI_JOB_TAB";
+      jobUrl: string;
+      title?: string;
+      company?: string;
+      location?: string;
+    }
+  | {
+      type: "RUN_NAUKRI_SINGLE_JOB";
+      fallbackMeta?: { title?: string; company?: string; location?: string };
+    }
+  | {
+      type: "NAUKRI_DEBUG_LOG";
+      scope: string;
+      message: string;
+      rawDom?: string;
+    }
   | { type: "GET_AUTH_SESSION" }
   | { type: "GOOGLE_SIGN_IN" }
   | { type: "GOOGLE_SIGN_OUT" }
-  | { type: "GET_SAVED_SUMMARY" };
+  | { type: "GET_SAVED_SUMMARY" }
+  | { type: "GET_USER_PROFILE"; forceRefresh?: boolean }
+  | { type: "ANSWER_SCREENING_QUESTION"; request: AnswerQuestionRequest }
+  | { type: "GET_NAUKRI_UPDATER_STATE" }
+  | {
+      type: "UPDATE_NAUKRI_UPDATER_CONFIG";
+      patch: Partial<NaukriUpdaterConfig>;
+    }
+  | { type: "RUN_NAUKRI_PROFILE_REFRESH_NOW" }
+  | {
+      type: "RUN_NAUKRI_PROFILE_REFRESH";
+      mode: NaukriUpdaterMode;
+      resumeBase64?: string;
+      resumeFileName?: string;
+      resumeMimeType?: string;
+    };
 
 export interface ExtensionStatusResponse {
   ok: boolean;
   state?: AutoApplyState;
   session?: AuthSession | null;
   capturedUrl?: string | null;
+  outcome?: ApplicationOutcome;
+  userProfile?: UserProfileDto | null;
+  answerResult?: AnswerQuestionResponse;
+  naukriUpdater?: NaukriUpdaterSnapshot;
   savedSummary?: {
     pendingCount: number;
     hrEmailCount: number;

@@ -17,6 +17,7 @@ import {
   type ProfileFormState,
 } from "./profileFormTypes";
 import { ProfileJobPrefsSection } from "./ProfileJobPrefsSection";
+import { ProfileScreeningSection } from "./ProfileScreeningSection";
 import { ResumeAutofillModal } from "./ResumeAutofillModal";
 
 interface ProfileEditFormProps {
@@ -96,14 +97,23 @@ export function ProfileEditForm({
         ? parsed.highlights.join("\n")
         : prev.highlightsText,
       expectedSalary: parsed.expectedSalary || prev.expectedSalary,
+      currentSalary: parsed.currentSalary || prev.currentSalary,
+      noticePeriod: parsed.noticePeriod || prev.noticePeriod,
+      currentLocation: parsed.currentLocation || prev.currentLocation,
       preferredLocations: parsed.preferredLocations.length
         ? parsed.preferredLocations
         : prev.preferredLocations,
+      educationSummary: parsed.educationSummary || prev.educationSummary,
       portfolioUrl: parsed.portfolioUrl || prev.portfolioUrl,
       githubUrl: parsed.githubUrl || prev.githubUrl,
       linkedinUrl: parsed.linkedinUrl || prev.linkedinUrl,
       leetcodeUrl: parsed.leetcodeUrl || prev.leetcodeUrl,
       additionalInfo: parsed.additionalInfo || prev.additionalInfo,
+      resumeText: parsed.resumeText || prev.resumeText,
+      skillExperiences:
+        parsed.skillExperiences && parsed.skillExperiences.length > 0
+          ? parsed.skillExperiences
+          : prev.skillExperiences,
       resumeDriveUrl: driveUrlUsed || prev.resumeDriveUrl,
       resumeFileName: fileNameUsed || prev.resumeFileName,
       geminiApiKey: inlineKeyUsed || prev.geminiApiKey,
@@ -165,17 +175,29 @@ export function ProfileEditForm({
       skills: form.skills,
       highlights: highlightsList,
       expectedSalary: form.expectedSalary || null,
+      currentSalary: form.currentSalary || null,
+      noticePeriod: form.noticePeriod || null,
+      currentLocation: form.currentLocation || null,
       preferredLocations: form.preferredLocations,
+      willingToRelocate: form.willingToRelocate,
       remoteOnly: form.workMode === "remote" || form.remoteOnly,
       workMode: form.workMode,
+      workAuthorization: form.workAuthorization || null,
+      educationSummary: form.educationSummary || null,
       resumeDriveUrl: form.resumeDriveUrl,
       resumeFileName: form.resumeFileName || null,
+      resumeText: form.resumeText || null,
       portfolioUrl: form.portfolioUrl,
       githubUrl: form.githubUrl,
       linkedinUrl: form.linkedinUrl,
       leetcodeUrl: form.leetcodeUrl,
       availabilityNote: form.availabilityNote || null,
       experienceSummary: form.experienceSummary || null,
+      skillExperiences: form.skillExperiences,
+      screeningAnswers: form.screeningAnswers,
+      aiFallbackEnabled: form.aiFallbackEnabled,
+      skipKeywords: form.skipKeywords,
+      skipCompanies: form.skipCompanies,
       telegramChannels: form.telegramChannels,
       emailTone: form.emailTone,
       dailyLimit: form.dailyLimit,
@@ -265,6 +287,12 @@ export function ProfileEditForm({
         <ProfileJobPrefsSection
           form={form}
           errors={fieldErrors}
+          onChange={handleFieldChange}
+        />
+
+        <ProfileScreeningSection
+          form={form}
+          email={profile.email}
           onChange={handleFieldChange}
         />
 

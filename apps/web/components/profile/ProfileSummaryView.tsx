@@ -321,6 +321,20 @@ export function ProfileSummaryView({
 
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between">
+                <span className="text-zinc-400">Current CTC</span>
+                <span className="text-zinc-100">{profile.currentSalary || "Not set"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-400">Notice Period</span>
+                <span className="text-zinc-100">{profile.noticePeriod || "Not set"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-400">Golden Q&amp;A Rules</span>
+                <span className="text-emerald-300">
+                  {profile.screeningAnswers.length} active ({profile.aiFallbackEnabled ? "AI fallback on" : "Zero-AI only"})
+                </span>
+              </div>
+              <div className="flex justify-between">
                 <span className="text-zinc-400">Outreach Tone</span>
                 <span className="capitalize text-zinc-100">{profile.emailTone}</span>
               </div>

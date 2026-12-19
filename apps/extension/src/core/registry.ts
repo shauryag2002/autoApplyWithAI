@@ -1,11 +1,12 @@
 import type { AutoApplyStrategy } from "./types";
 import { InstahyreStrategy } from "../strategies/instahyre";
+import { NaukriStrategy } from "../strategies/naukri";
 
 /**
  * Register available job-board strategies here (e.g. Wellfound, Uplers later).
  */
 export function createStrategies(): AutoApplyStrategy[] {
-  return [new InstahyreStrategy()];
+  return [new InstahyreStrategy(), new NaukriStrategy()];
 }
 
 export function resolveStrategyForUrl(url: string): AutoApplyStrategy | null {

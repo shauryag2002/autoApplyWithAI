@@ -1,4 +1,10 @@
-import type { EmailTone, UserProfileDto, WorkMode } from "@repo/shared";
+import type {
+  EmailTone,
+  ScreeningAnswerItem,
+  SkillExperienceItem,
+  UserProfileDto,
+  WorkMode,
+} from "@repo/shared";
 
 export interface ProfileFormState {
   fullName: string;
@@ -11,15 +17,27 @@ export interface ProfileFormState {
   skills: string[];
   highlightsText: string;
   expectedSalary: string;
+  currentSalary: string;
+  noticePeriod: string;
+  currentLocation: string;
   preferredLocations: string[];
+  willingToRelocate: boolean;
   remoteOnly: boolean;
   workMode: WorkMode;
+  workAuthorization: string;
+  educationSummary: string;
   resumeDriveUrl: string;
   resumeFileName: string;
+  resumeText: string;
   portfolioUrl: string;
   githubUrl: string;
   linkedinUrl: string;
   leetcodeUrl: string;
+  skillExperiences: SkillExperienceItem[];
+  screeningAnswers: ScreeningAnswerItem[];
+  aiFallbackEnabled: boolean;
+  skipKeywords: string[];
+  skipCompanies: string[];
   telegramChannels: string[];
   emailTone: EmailTone;
   dailyLimit: number;
@@ -39,7 +57,7 @@ export function profileToFormState(profile: UserProfileDto): ProfileFormState {
     targetRoles: profile.targetRoles,
     yearsOfExperience:
       profile.yearsOfExperience !== null &&
-        profile.yearsOfExperience !== undefined
+      profile.yearsOfExperience !== undefined
         ? String(profile.yearsOfExperience)
         : "",
     experienceSummary: profile.experienceSummary ?? "",
@@ -47,15 +65,27 @@ export function profileToFormState(profile: UserProfileDto): ProfileFormState {
     skills: profile.skills,
     highlightsText: profile.highlights.join("\n"),
     expectedSalary: profile.expectedSalary ?? "",
+    currentSalary: profile.currentSalary ?? "",
+    noticePeriod: profile.noticePeriod ?? "",
+    currentLocation: profile.currentLocation ?? "",
     preferredLocations: profile.preferredLocations,
+    willingToRelocate: profile.willingToRelocate ?? true,
     remoteOnly: profile.remoteOnly,
     workMode: profile.workMode ?? (profile.remoteOnly ? "remote" : "any"),
+    workAuthorization: profile.workAuthorization ?? "",
+    educationSummary: profile.educationSummary ?? "",
     resumeDriveUrl: profile.resumeDriveUrl ?? "",
     resumeFileName: profile.resumeFileName ?? "",
+    resumeText: profile.resumeText ?? "",
     portfolioUrl: profile.portfolioUrl ?? "",
     githubUrl: profile.githubUrl ?? "",
     linkedinUrl: profile.linkedinUrl ?? "",
     leetcodeUrl: profile.leetcodeUrl ?? "",
+    skillExperiences: profile.skillExperiences ?? [],
+    screeningAnswers: profile.screeningAnswers ?? [],
+    aiFallbackEnabled: profile.aiFallbackEnabled ?? false,
+    skipKeywords: profile.skipKeywords ?? [],
+    skipCompanies: profile.skipCompanies ?? [],
     telegramChannels: profile.telegramChannels,
     emailTone: profile.emailTone,
     dailyLimit: profile.dailyLimit,
@@ -67,4 +97,3 @@ export function profileToFormState(profile: UserProfileDto): ProfileFormState {
     clearGeminiApiKey: false,
   };
 }
-

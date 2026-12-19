@@ -100,6 +100,87 @@ export function ProfileJobPrefsSection({
         </div>
       </div>
 
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="space-y-1.5">
+          <label className="block text-xs font-medium text-zinc-300">
+            Current Salary / CTC
+          </label>
+          <input
+            type="text"
+            value={form.currentSalary}
+            onChange={(e) => onChange("currentSalary", e.target.value)}
+            placeholder="e.g. 4.11 LPA"
+            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="block text-xs font-medium text-zinc-300">
+            Notice Period
+          </label>
+          <input
+            type="text"
+            value={form.noticePeriod}
+            onChange={(e) => onChange("noticePeriod", e.target.value)}
+            placeholder="e.g. Immediate or 15 days"
+            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="block text-xs font-medium text-zinc-300">
+            Current City / Location
+          </label>
+          <input
+            type="text"
+            value={form.currentLocation}
+            onChange={(e) => onChange("currentLocation", e.target.value)}
+            placeholder="e.g. New Delhi, India"
+            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="space-y-1.5 sm:col-span-2">
+          <label className="block text-xs font-medium text-zinc-300">
+            Education &amp; Degree Summary
+          </label>
+          <input
+            type="text"
+            value={form.educationSummary}
+            onChange={(e) => onChange("educationSummary", e.target.value)}
+            placeholder="e.g. B.Tech CSE, GGSIPU (2024), CGPA 8.2/10"
+            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+          />
+        </div>
+
+        <div className="flex items-end pb-1">
+          <label className="inline-flex w-full cursor-pointer items-center gap-2.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs text-zinc-200">
+            <input
+              type="checkbox"
+              checked={form.willingToRelocate}
+              onChange={(e) => onChange("willingToRelocate", e.target.checked)}
+              className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-emerald-500"
+            />
+            <span>Willing to relocate</span>
+          </label>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="block text-xs font-medium text-zinc-300">
+          Work Authorization
+        </label>
+        <input
+          type="text"
+          value={form.workAuthorization}
+          onChange={(e) => onChange("workAuthorization", e.target.value)}
+          placeholder="e.g. Authorized to work without sponsorship"
+          className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+        />
+      </div>
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <label className="block text-xs font-medium text-zinc-300">

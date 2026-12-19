@@ -1,7 +1,10 @@
 import type {
+  AnswerQuestionRequest,
+  AnswerQuestionResponse,
   AuthResponse,
   CreateSavedJobInput,
   SavedJobDto,
+  UserProfileDto,
 } from "@repo/shared";
 
 export function getApiBaseUrl(): string {
@@ -58,5 +61,41 @@ export async function saveJobToApi(
   }
 
   return (await response.json()) as SavedJobDto;
+}
+
+export async function fetchUserProfileFromApi(
+  token: string
+): Promise<UserProfileDto> {
+  const response = await fetch(`${getApiBaseUrl()}/profile`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(body || `Failed to load profile (${response.status})`);
+  }
+
+  return (await response.json()) as UserProfileDto;
+}
+
+export async function answerQuestionViaApi(
+  token: string,
+  input: AnswerQuestionRequest
+): Promise<AnswerQuestionResponse> {
+  const response = await fetch(`${getApiBaseUrl()}/profile/answer-question`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(body || `Failed to answer question (${response.status})`);
+  }
+
+  return (await response.json()) as AnswerQuestionResponse;
 }
 

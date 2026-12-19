@@ -121,3 +121,60 @@ export function extractInstahyreJobDraft(
     hrEmails,
   };
 }
+
+export function extractNaukriJobDraft(
+  root: ParentNode,
+  externalUrl: string,
+  fallback?: {
+    title?: string;
+    company?: string;
+    location?: string;
+    jobUrl?: string;
+  }
+): CreateSavedJobInput {
+  const title =
+    firstText(root, [
+      "#job_header h1.styles_jd-header-title__rZwM1",
+      "#job_header header h1",
+      "#job_header h1",
+      "h1",
+    ]) ||
+    fallback?.title ||
+    "Untitled Role";
+
+  const company =
+    firstText(root, [
+      "#job_header .styles_jd-header-comp-name__MvqAI a",
+      "#job_header .styles_jd-header-comp-name__MvqAI",
+      ".comp-name",
+    ]) ||
+    fallback?.company ||
+    "Company on Naukri";
+
+  const location =
+    firstText(root, [
+      "#job_header .styles_jhc__location__W_pVs",
+      "#job_header .styles_jhc__loc___Du2H",
+      ".locWdth",
+    ]) || fallback?.location;
+
+  const description = firstText(root, [
+    ".styles_JDC__dang-inner-html__h0K4t",
+    "section[class*='job-desc']",
+    "div[class*='job-desc']",
+    "#job_description",
+  ]).slice(0, 12000);
+
+  const hrEmails = extractEmailsFromRoot(root);
+
+  return {
+    source: "naukri",
+    title,
+    company,
+    ...(location ? { location } : {}),
+    jobUrl: fallback?.jobUrl || window.location.href,
+    externalUrl,
+    ...(description ? { description } : {}),
+    hrEmails,
+  };
+}

@@ -1,10 +1,13 @@
-import type { CreateSavedJobInput } from "@repo/shared";
+import type { CreateSavedJobInput, UserProfileDto } from "@repo/shared";
 import type { AuthSession, LocalSavedJob } from "../core/types";
 
 export const STORAGE_KEYS = {
   AUTO_APPLY_STATE: "autoApplyState",
   AUTH_SESSION: "authSession",
   LOCAL_SAVED_JOBS: "localSavedJobs",
+  USER_PROFILE: "cachedUserProfile",
+  NAUKRI_UPDATER_CONFIG: "naukriUpdaterConfig",
+  NAUKRI_UPDATER_STATUS: "naukriUpdaterStatus",
 } as const;
 
 export async function getAuthSession(): Promise<AuthSession | null> {
@@ -17,7 +20,21 @@ export async function setAuthSession(session: AuthSession): Promise<void> {
 }
 
 export async function clearAuthSession(): Promise<void> {
-  await chrome.storage.local.remove(STORAGE_KEYS.AUTH_SESSION);
+  await chrome.storage.local.remove([
+    STORAGE_KEYS.AUTH_SESSION,
+    STORAGE_KEYS.USER_PROFILE,
+  ]);
+}
+
+export async function getCachedUserProfile(): Promise<UserProfileDto | null> {
+  const result = await chrome.storage.local.get(STORAGE_KEYS.USER_PROFILE);
+  return (result[STORAGE_KEYS.USER_PROFILE] as UserProfileDto | undefined) ?? null;
+}
+
+export async function setCachedUserProfile(
+  profile: UserProfileDto
+): Promise<void> {
+  await chrome.storage.local.set({ [STORAGE_KEYS.USER_PROFILE]: profile });
 }
 
 export async function getLocalSavedJobs(): Promise<LocalSavedJob[]> {

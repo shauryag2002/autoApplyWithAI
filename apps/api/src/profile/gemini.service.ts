@@ -427,14 +427,20 @@ Return ONLY valid JSON matching this exact schema (use null if unknown, [] if no
   "skills": string[] (key technical skills, frameworks, tools, max 25),
   "highlights": string[] (2-4 concise, measurable bullet points summarizing top projects/impact for cold emails),
   "expectedSalary": string | null (only if explicitly stated in resume, else null),
+  "currentSalary": string | null (only if explicitly stated in resume, else null),
+  "noticePeriod": string | null (only if explicitly stated e.g. "Immediate", else null),
+  "currentLocation": string | null (candidate city/country from resume header),
   "preferredLocations": string[] (city/country inferred from resume header/experience),
+  "educationSummary": string | null (concise degree, college, graduation year & CGPA if listed),
   "portfolioUrl": string | null,
   "githubUrl": string | null,
   "linkedinUrl": string | null,
   "leetcodeUrl": string | null,
   "experienceSummary": string | null (concise 1-sentence summary of recent role/company/tenure e.g. "2 years as Software Engineer at Acme Corp (2024 - 2026)"),
   "availabilityNote": string | null (only if mentioned e.g. notice period or relocation preference, else null),
-  "additionalInfo": string | null (brief 1-2 sentence candidate bio suitable for recruiter outreach)
+  "additionalInfo": string | null (brief 1-2 sentence candidate bio suitable for recruiter outreach),
+  "resumeText": string | null (clean plain-text transcription of the full resume up to 12000 chars),
+  "skillExperiences": Array<{ "skill": string, "years": number }> (estimated years per top skill based on work timeline)
 }`;
 
     const response = await fetch(endpoint, {
@@ -524,6 +530,96 @@ Return ONLY valid JSON matching this exact schema (use null if unknown, [] if no
     }
 
     return AutofillResumeResultSchema.parse(parsedRaw);
+  }
+
+  public async answerScreeningQuestionWithAi(
+    userId: string,
+    params: {
+      question: string;
+      profileSummary: string;
+      options?: string[];
+      jobTitle?: string;
+      company?: string;
+    }
+  ): Promise<string | null> {
+    const attemptedSources = new Set<string>();
+
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const candidate = await this.pickNextKey(userId, undefined, attemptedSources);
+      if (!candidate) return null;
+
+      attemptedSources.add(
+        candidate.poolKeyId
+          ? `pool:${candidate.poolKeyId}`
+          : candidate.profileId
+            ? `profile:${candidate.profileId}`
+            : candidate.source
+      );
+
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(candidate.apiKey)}`;
+        const optionsHint = params.options?.length
+          ? `Choose the single closest option verbatim from: ${JSON.stringify(params.options)}.`
+          : "Keep the answer concise (1 short phrase, number, or 1-2 sentences max, plain text only).";
+
+        const prompt = `Answer a job application recruiter question strictly using the candidate's factual data below. Never invent fake credentials.
+Candidate Data:
+${params.profileSummary}
+
+Job Context: ${params.jobTitle || "Software Role"} at ${params.company || "Company"}
+Question: ${params.question}
+Instruction: ${optionsHint} Return JSON {"answer": "..."}.`;
+
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: "application/json",
+            },
+          }),
+        });
+
+        if (res.status === 429) {
+          throw new GeminiQuotaError("Quota exceeded");
+        }
+        const json = (await res.json().catch(() => ({}))) as {
+          error?: { status?: string; message?: string };
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        if (!res.ok) {
+          const msg = json.error?.message ?? "";
+          if (json.error?.status === "RESOURCE_EXHAUSTED" || msg.toLowerCase().includes("quota")) {
+            throw new GeminiQuotaError(msg);
+          }
+          if (res.status === 400 || res.status === 401 || res.status === 403) {
+            throw new GeminiInvalidKeyError(msg);
+          }
+          return null;
+        }
+
+        const raw = json.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as { answer?: unknown };
+        return typeof parsed.answer === "string" && parsed.answer.trim()
+          ? parsed.answer.trim()
+          : null;
+      } catch (err) {
+        if (err instanceof GeminiQuotaError) {
+          await this.markKeyStatus(userId, candidate, "EXHAUSTED");
+          continue;
+        }
+        if (err instanceof GeminiInvalidKeyError) {
+          await this.markKeyStatus(userId, candidate, "INVALID");
+          continue;
+        }
+        return null;
+      }
+    }
+
+    return null;
   }
 }
 

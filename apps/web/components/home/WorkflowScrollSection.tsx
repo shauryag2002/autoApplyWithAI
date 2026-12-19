@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   FileSearch,
   MailCheck,
+  RefreshCw,
   Sparkles,
 } from "lucide-react";
 import {
@@ -32,18 +33,18 @@ const WORKFLOW_STEPS: WorkflowStep[] = [
   {
     index: "01",
     tag: "BROWSER EXTENSION",
-    title: "Run board auto-apply without getting stuck on redirects",
+    title: "Run InstaHyre & Naukri auto-apply without redirect roadblocks",
     description:
-      "InstahyreStrategy clicks through matching openings, captures direct external ATS/career URLs in the page context, extracts recruiter emails, and advances across pages automatically.",
+      "Pluggable board strategies apply directly, answer screening chats deterministically from your profile, capture company-site URLs, and advance across pages automatically.",
     bullets: [
-      "Reuses a clean Strategy interface so new boards drop in cleanly",
-      "Skips direct-apply blockers and saves external links automatically",
+      "Supports both InstaHyre & Naukri with a shared Strategy interface",
+      "Intercepts external ATS redirects cleanly and saves links to /dashboard",
     ],
     previewTitle: "Chrome Extension • Strategy Runner",
     previewBadge: "ACTIVE TAB",
     previewRows: [
-      { label: "Active Strategy", value: "InstahyreStrategy" },
-      { label: "In-Modal Apply", value: "Submitted & tracked", accent: true },
+      { label: "Active Strategies", value: "InstaHyre + Naukri" },
+      { label: "In-Modal & Chatbot", value: "Submitted & answered", accent: true },
       { label: "External ATS Redirect", value: "Saved to /dashboard" },
     ],
   },
@@ -99,6 +100,24 @@ const WORKFLOW_STEPS: WorkflowStep[] = [
       { label: "Trigger Handler", value: "sendAllDrafts()" },
       { label: "Daily Schedule", value: "everyDays(1).atHour(9)", accent: true },
       { label: "Rate Spacing", value: "Utilities.sleep(1000)" },
+    ],
+  },
+  {
+    index: "05",
+    tag: "09:00 AM NAUKRI BOOST",
+    title: "Refresh your Naukri profile & PDF resume automatically every morning",
+    description:
+      "Scheduled via chrome.alarms inside your browser so your Indian IP & existing session bypass OTPs completely. Toggles your Resume Headline or re-uploads your local IndexedDB PDF at 9:00 AM.",
+    bullets: [
+      "Background tab opens /mnjuser/profile, updates, and closes cleanly",
+      "PDF stored privately in browser IndexedDB — never sent to third-party servers",
+    ],
+    previewTitle: "Extension Alarm • 09:00 AM",
+    previewBadge: "CHROME ALARMS",
+    previewRows: [
+      { label: "Schedule", value: "Daily 09:00 AM (local)" },
+      { label: "Headline + PDF", value: "Refreshed on naukri.com", accent: true },
+      { label: "Login & OTP", value: "Uses active Chrome session" },
     ],
   },
 ];
@@ -169,7 +188,7 @@ function StepObserver({
   );
 }
 
-const STEP_ICONS = [Briefcase, FileSearch, Sparkles, MailCheck] as const;
+const STEP_ICONS = [Briefcase, FileSearch, Sparkles, MailCheck, RefreshCw] as const;
 
 export function WorkflowScrollSection() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -198,7 +217,7 @@ export function WorkflowScrollSection() {
             End-to-End Architecture
           </p>
           <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-zinc-50 sm:text-3xl">
-            Four clear steps from job discovery to inbox delivery.
+            Five clear steps across job boards, profile freshness, and inbox outreach.
           </h2>
         </ScrollReveal>
 

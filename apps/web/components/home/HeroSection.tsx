@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Clock, ExternalLink, FileText, LogIn, MailCheck, Puzzle, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Clock, ExternalLink, FileText, LogIn, MailCheck, Puzzle, RefreshCw, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
@@ -9,7 +9,7 @@ import { useAuth } from "../../hooks/useAuth";
 const CHROME_STORE_URL =
   "https://chromewebstore.google.com/detail/autoapply-extension/aeinplfghmanphmkbejfkpfdidicpjep";
 
-type PreviewTab = "extension" | "automail";
+type PreviewTab = "extension" | "automail" | "naukri-boost";
 
 interface HeroSectionProps {
   onSignIn?: () => void;
@@ -44,7 +44,7 @@ export function HeroSection({ onSignIn, authLoading = false }: HeroSectionProps)
             >
               <span className="inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1 font-mono text-[11px] text-zinc-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                CHROME EXTENSION + 8 AM DAILY OUTREACH
+                EXTENSION + 9 AM NAUKRI BOOST + DAILY OUTREACH
               </span>
 
               {token && user ? (
@@ -73,10 +73,12 @@ export function HeroSection({ onSignIn, authLoading = false }: HeroSectionProps)
               transition={{ duration: 0.55, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
               className="max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base"
             >
-              AutoApply pairs a pluggable Chrome extension for one-click board
-              applications with a free daily outreach workflow: Gemini creates
-              verified plain-text Gmail drafts at <span className="font-mono text-zinc-200">08:00</span>,
-              and your personal Apps Script sends them at <span className="font-mono text-zinc-200">09:00</span>.
+              AutoApply automates InstaHyre &amp; Naukri applications, refreshes
+              your Naukri profile &amp; resume at{" "}
+              <span className="font-mono text-zinc-200">09:00 AM</span> daily right
+              from your logged-in Chrome browser, and pairs Gemini drafts at{" "}
+              <span className="font-mono text-zinc-200">08:00</span> with Apps Script sends at{" "}
+              <span className="font-mono text-zinc-200">09:00</span>.
             </motion.p>
 
             <motion.div
@@ -170,7 +172,8 @@ export function HeroSection({ onSignIn, authLoading = false }: HeroSectionProps)
                   {(
                     [
                       { id: "extension", label: "01 Extension" },
-                      { id: "automail", label: "02 Daily Mailer" },
+                      { id: "automail", label: "02 Mailer" },
+                      { id: "naukri-boost", label: "03 9 AM Boost" },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -260,7 +263,7 @@ export function HeroSection({ onSignIn, authLoading = false }: HeroSectionProps)
                         </div>
                       </div>
                     </motion.div>
-                  ) : (
+                  ) : activeTab === "automail" ? (
                     <motion.div
                       key="automail"
                       initial={{ opacity: 0, y: 8 }}
@@ -305,6 +308,53 @@ export function HeroSection({ onSignIn, authLoading = false }: HeroSectionProps)
 {`ScriptApp.newTrigger("sendAllDrafts")
   .timeBased().everyDays(1).atHour(9).create();`}
                         </pre>
+                      </div>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="naukri-boost"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.2 }}
+                      className="space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-mono text-[11px] text-zinc-400">
+                          chrome.alarms • DAILY 09:00
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+                          INDIAN IP • ZERO OTPs
+                        </span>
+                      </div>
+
+                      <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-3.5">
+                        <div className="flex items-center justify-between">
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-emerald-300">
+                            <RefreshCw className="h-3 w-3" /> NAUKRI PROFILE BOOST
+                          </span>
+                          <span className="text-[10px] text-zinc-500">
+                            Background Tab
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs font-medium text-zinc-100">
+                          Opens naukri.com/mnjuser/profile silently at 9 AM, tweaks Resume Headline &amp; re-uploads your PDF from IndexedDB
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-[11px]">
+                        <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2">
+                          <p className="font-mono text-[10px] text-zinc-500">MODE 01</p>
+                          <p className="mt-0.5 font-medium text-zinc-200">
+                            Headline `.` Toggle
+                          </p>
+                        </div>
+                        <div className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2">
+                          <p className="font-mono text-[10px] text-zinc-500">MODE 02</p>
+                          <p className="mt-0.5 font-medium text-zinc-200">
+                            PDF DataTransfer
+                          </p>
+                        </div>
                       </div>
                     </motion.div>
                   )}

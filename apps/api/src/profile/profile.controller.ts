@@ -8,8 +8,10 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
+  AnswerQuestionRequestSchema,
   AutofillResumeRequestSchema,
   UpdateProfileSchema,
+  type AnswerQuestionRequest,
   type AutofillResumeRequest,
   type UpdateProfileInput,
 } from "@repo/shared";
@@ -52,6 +54,15 @@ export class ProfileController {
     body: AutofillResumeRequest
   ) {
     return this.geminiService.parseResumeWithGemini(user.userId, body);
+  }
+
+  @Post("answer-question")
+  public answerQuestion(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(AnswerQuestionRequestSchema))
+    body: AnswerQuestionRequest
+  ) {
+    return this.profileService.answerQuestion(user.userId, body);
   }
 }
 

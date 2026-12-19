@@ -2,6 +2,7 @@
 
 import { ExtensionAndVideoSection } from "./ExtensionAndVideoSection";
 import { HeroSection } from "./HeroSection";
+import { NaukriBoostSection } from "./NaukriBoostSection";
 import { ScrollProgressBar } from "./ScrollReveal";
 import { SystemDetailsSection } from "./SystemDetailsSection";
 import { WorkflowScrollSection } from "./WorkflowScrollSection";
@@ -17,6 +18,7 @@ export function LandingView({ onSignIn, authLoading }: LandingViewProps) {
       <ScrollProgressBar />
       <main>
         <HeroSection onSignIn={onSignIn} authLoading={authLoading} />
+        <NaukriBoostSection />
         <WorkflowScrollSection />
         <SystemDetailsSection />
         <ExtensionAndVideoSection />

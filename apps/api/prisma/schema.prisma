@@ -32,30 +32,55 @@ enum GeminiKeyStatus {
   INVALID
 }
 
+type SkillExperience {
+  skill String
+  years Float
+}
+
+type ScreeningAnswer {
+  id       String
+  question String
+  answer   String
+  category String   @default("custom")
+  keywords String[]
+}
+
 model UserProfile {
-  id                   String          @id @default(auto()) @map("_id") @db.ObjectId
-  userId               String          @unique @db.ObjectId
-  user                 User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  fullName             String?
-  phone                String?
-  headline             String?
-  targetRoles          String[]        @default([])
-  yearsOfExperience    Float?
-  skills               String[]        @default([])
-  highlights           String[]        @default([])
-  expectedSalary       String?
-  preferredLocations   String[]        @default([])
-  remoteOnly           Boolean         @default(false)
-  workMode             String          @default("any")
-  resumeDriveUrl       String?
-  resumeFileName       String?
-  portfolioUrl         String?
-  githubUrl            String?
-  linkedinUrl          String?
-  leetcodeUrl          String?
-  availabilityNote     String?
-  experienceSummary    String?
-  telegramChannels     String[]        @default(["https://t.me/merntech"])
+  id                    String            @id @default(auto()) @map("_id") @db.ObjectId
+  userId                String            @unique @db.ObjectId
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName              String?
+  phone                 String?
+  headline              String?
+  targetRoles           String[]          @default([])
+  yearsOfExperience     Float?
+  skills                String[]          @default([])
+  highlights            String[]          @default([])
+  expectedSalary        String?
+  currentSalary         String?
+  noticePeriod          String?
+  currentLocation       String?
+  preferredLocations    String[]          @default([])
+  willingToRelocate     Boolean?          @default(true)
+  remoteOnly            Boolean           @default(false)
+  workMode              String            @default("any")
+  workAuthorization     String?
+  educationSummary      String?
+  resumeDriveUrl        String?
+  resumeFileName        String?
+  resumeText            String?
+  portfolioUrl          String?
+  githubUrl             String?
+  linkedinUrl           String?
+  leetcodeUrl           String?
+  availabilityNote      String?
+  experienceSummary     String?
+  skillExperiences      SkillExperience[]
+  screeningAnswers      ScreeningAnswer[]
+  aiFallbackEnabled     Boolean?          @default(false)
+  skipKeywords          String[]          @default([])
+  skipCompanies         String[]          @default([])
+  telegramChannels      String[]          @default(["https://t.me/merntech"])
   emailTone            String          @default("professional")
   dailyLimit           Int             @default(15)
   scheduleHour         Int             @default(8)

@@ -32,9 +32,10 @@ export default function PrivacyPolicyPage() {
           </h2>
           <p>
             AutoApply helps users automate supported job applications on
-            InstaHyre and save external company-site job listings and HR
-            contact emails to their personal dashboard. We collect only the
-            minimum data needed to provide this functionality.
+            InstaHyre and Naukri, save external company-site job listings and HR
+            contact emails to their personal dashboard, and optionally refresh
+            their Naukri profile on a user-configured daily schedule. We collect
+            only the minimum data needed to provide this functionality.
           </p>
         </section>
 
@@ -58,9 +59,14 @@ export default function PrivacyPolicyPage() {
               modal.
             </li>
             <li>
-              <strong>Local Extension Storage:</strong> Run status, activity
-              logs, session tokens, and unsynced saved jobs are stored locally
-              in your browser via <code>chrome.storage.local</code>.
+              <strong>Local Extension Storage &amp; Alarms:</strong> Run status,
+              activity logs, session tokens, daily Naukri refresh preferences,
+              and unsynced saved jobs are stored locally in your browser via{" "}
+              <code>chrome.storage.local</code>. If you opt in to PDF resume
+              re-upload for the daily Naukri refresh, that PDF file stays
+              strictly inside your browser&apos;s local IndexedDB and is only
+              dispatched directly to <code>naukri.com/mnjuser/profile</code>{" "}
+              using Chrome&apos;s <code>alarms</code> scheduler.
             </li>
           </ul>
         </section>
@@ -83,10 +89,11 @@ export default function PrivacyPolicyPage() {
             4. Browser Permissions
           </h2>
           <p>
-            The extension only activates on InstaHyre job pages and your
-            configured AutoApply backend API. Temporary external tabs opened to
-            resolve a company-site career URL are read solely for their
-            destination URL and closed immediately.
+            The extension only activates on supported job boards (InstaHyre and
+            Naukri) and your configured AutoApply backend API. Temporary
+            external tabs opened to resolve a company-site career URL or refresh
+            your Naukri profile (when explicitly enabled) are closed immediately
+            after completion.
           </p>
         </section>
 
