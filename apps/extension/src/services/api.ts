@@ -12,10 +12,10 @@ export function getApiBaseUrl(): string {
 }
 
 export function getDashboardUrl(): string {
-  return (
+  const base =
     process.env.PLASMO_PUBLIC_DASHBOARD_URL?.replace(/\/$/, "") ||
-    "http://localhost:3000"
-  );
+    "http://localhost:3000";
+  return base.endsWith("/dashboard") ? base : `${base}/dashboard`;
 }
 
 export async function authenticateWithGoogleToken(

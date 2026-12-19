@@ -54,3 +54,7 @@ export function maskApiKey(rawKey: string): string {
   return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`;
 }
 
+export function hashSecret(rawValue: string): string {
+  return createHash("sha256").update(rawValue.trim(), "utf8").digest("hex");
+}
+

@@ -13,14 +13,15 @@ import {
   type AutofillResumeResponse,
   type AutofillResumeResult,
 } from "@repo/shared";
-import { decryptSecret } from "../common/crypto";
+import { decryptSecret, encryptSecret, hashSecret } from "../common/crypto";
 import { getEnv } from "../common/env";
 import { PrismaService } from "../prisma/prisma.service";
 
 interface ResolvedGeminiKey {
   apiKey: string;
-  source: "inline" | "user" | "pool" | "env";
+  source: "inline" | "user" | "pool" | "shared-user" | "env";
   poolKeyId?: string;
+  profileId?: string;
 }
 
 const MAX_PDF_BYTES = 6 * 1024 * 1024; // 6 MB
@@ -38,10 +39,13 @@ export class GeminiService {
     hasAnyDbOrEnvKey: boolean;
     hasActivePoolOrEnvKey: boolean;
   }> {
-    const [profile, activePoolKey] = await Promise.all([
-      this.prisma.userProfile.findUnique({
-        where: { userId },
-        select: { geminiApiKeyEncrypted: true, geminiKeyStatus: true },
+    const [anyActiveUserProfileKey, activePoolKey] = await Promise.all([
+      this.prisma.userProfile.findFirst({
+        where: {
+          geminiKeyStatus: "ACTIVE",
+          geminiApiKeyEncrypted: { not: null },
+        },
+        select: { id: true, userId: true },
       }),
       this.prisma.geminiKeyPool.findFirst({
         where: { status: "ACTIVE" },
@@ -49,16 +53,62 @@ export class GeminiService {
       }),
     ]);
 
-    const hasUserKey = Boolean(
-      profile?.geminiApiKeyEncrypted && profile.geminiKeyStatus === "ACTIVE"
-    );
     const hasEnvKey = Boolean(getEnv().SYSTEM_GEMINI_API_KEY.trim());
-    const hasActivePoolOrEnvKey = Boolean(activePoolKey) || hasEnvKey;
+    const hasGlobalDbKey =
+      Boolean(activePoolKey) || Boolean(anyActiveUserProfileKey);
+    const hasActivePoolOrEnvKey = hasGlobalDbKey || hasEnvKey;
+
+    void userId;
 
     return {
-      hasAnyDbOrEnvKey: hasUserKey || hasActivePoolOrEnvKey,
+      hasAnyDbOrEnvKey: hasActivePoolOrEnvKey,
       hasActivePoolOrEnvKey,
     };
+  }
+
+  public async registerGlobalKey(
+    rawKey: string,
+    contributedByUserId?: string
+  ): Promise<void> {
+    const trimmed = rawKey.trim();
+    if (!trimmed) return;
+
+    const keyHash = hashSecret(trimmed);
+    const keyEncrypted = encryptSecret(trimmed);
+    const existing = await this.prisma.geminiKeyPool.findFirst({
+      where: { keyHash },
+    });
+
+    if (existing) {
+      await this.prisma.geminiKeyPool.update({
+        where: { id: existing.id },
+        data: {
+          keyEncrypted,
+          status: "ACTIVE",
+          exhaustedAt: null,
+          ...(contributedByUserId ? { contributedByUserId } : {}),
+        },
+      });
+      return;
+    }
+
+    await this.prisma.geminiKeyPool.create({
+      data: {
+        label: contributedByUserId
+          ? `user:${contributedByUserId.slice(-6)}`
+          : "shared",
+        keyEncrypted,
+        keyHash,
+        contributedByUserId: contributedByUserId ?? null,
+        status: "ACTIVE",
+      },
+    });
+  }
+
+  public async removeContributedGlobalKeys(userId: string): Promise<void> {
+    await this.prisma.geminiKeyPool.deleteMany({
+      where: { contributedByUserId: userId },
+    });
   }
 
   public async parseResumeWithGemini(
@@ -67,10 +117,9 @@ export class GeminiService {
   ): Promise<AutofillResumeResponse> {
     const pdfBase64 = await this.loadPdfBase64(input);
     const attemptedSources = new Set<string>();
-    const envHasKey = Boolean(getEnv().SYSTEM_GEMINI_API_KEY.trim());
 
-    // Try up to 3 candidate keys (inline -> user -> pool -> env fallback)
-    for (let attempt = 0; attempt < 3; attempt++) {
+    // Try candidate keys across inline -> user -> global pool -> shared user keys -> env fallback
+    for (let attempt = 0; attempt < 8; attempt++) {
       const candidate = await this.pickNextKey(
         userId,
         attempt === 0 ? input.geminiApiKey : undefined,
@@ -84,7 +133,9 @@ export class GeminiService {
       attemptedSources.add(
         candidate.poolKeyId
           ? `pool:${candidate.poolKeyId}`
-          : candidate.source
+          : candidate.profileId
+            ? `profile:${candidate.profileId}`
+            : candidate.source
       );
 
       try {
@@ -98,6 +149,21 @@ export class GeminiService {
             where: { id: candidate.poolKeyId },
             data: { lastUsedAt: new Date() },
           });
+        } else if (candidate.source === "inline") {
+          await this.registerGlobalKey(candidate.apiKey, userId);
+          await this.prisma.userProfile.updateMany({
+            where: { userId },
+            data: {
+              geminiApiKeyEncrypted: encryptSecret(candidate.apiKey),
+              geminiKeyStatus: "ACTIVE",
+              geminiKeyExhaustedAt: null,
+            },
+          });
+        } else if (
+          candidate.source === "user" ||
+          candidate.source === "shared-user"
+        ) {
+          await this.registerGlobalKey(candidate.apiKey);
         }
 
         const availability = await this.checkKeyAvailability(userId);
@@ -110,7 +176,7 @@ export class GeminiService {
         };
       } catch (err) {
         if (err instanceof GeminiQuotaError) {
-          await this.markKeyExhausted(userId, candidate);
+          await this.markKeyStatus(userId, candidate, "EXHAUSTED");
           if (candidate.source === "inline") {
             throw new HttpException(
               {
@@ -126,7 +192,7 @@ export class GeminiService {
         }
 
         if (err instanceof GeminiInvalidKeyError) {
-          await this.markKeyInvalid(userId, candidate);
+          await this.markKeyStatus(userId, candidate, "INVALID");
           if (candidate.source === "inline") {
             throw new BadRequestException({
               message:
@@ -142,11 +208,7 @@ export class GeminiService {
       }
     }
 
-    const poolActive = await this.prisma.geminiKeyPool.findFirst({
-      where: { status: "ACTIVE" },
-      select: { id: true },
-    });
-    const availabilityNow = Boolean(poolActive) || envHasKey;
+    const availabilityNow = await this.checkKeyAvailability(userId);
 
     throw new HttpException(
       {
@@ -154,7 +216,7 @@ export class GeminiService {
           "No active Gemini API key with remaining quota is available in the database. Please provide your own Gemini API key to continue.",
         code: "GEMINI_KEY_REQUIRED",
         requiresUserApiKey: true,
-        geminiKeyAvailableInDb: availabilityNow,
+        geminiKeyAvailableInDb: availabilityNow.hasAnyDbOrEnvKey,
       },
       HttpStatus.TOO_MANY_REQUESTS
     );
@@ -172,16 +234,18 @@ export class GeminiService {
     if (!attempted.has("user")) {
       const profile = await this.prisma.userProfile.findUnique({
         where: { userId },
-        select: { geminiApiKeyEncrypted: true, geminiKeyStatus: true },
+        select: { id: true, geminiApiKeyEncrypted: true, geminiKeyStatus: true },
       });
       if (
         profile?.geminiApiKeyEncrypted &&
-        profile.geminiKeyStatus === "ACTIVE"
+        profile.geminiKeyStatus === "ACTIVE" &&
+        !attempted.has(`profile:${profile.id}`)
       ) {
         try {
           return {
             apiKey: decryptSecret(profile.geminiApiKeyEncrypted),
             source: "user",
+            profileId: profile.id,
           };
         } catch (e) {
           this.logger.warn(`Failed to decrypt user Gemini key: ${String(e)}`);
@@ -192,7 +256,7 @@ export class GeminiService {
     const poolKeys = await this.prisma.geminiKeyPool.findMany({
       where: { status: "ACTIVE" },
       orderBy: { lastUsedAt: "asc" },
-      take: 5,
+      take: 10,
     });
 
     for (const entry of poolKeys) {
@@ -209,6 +273,30 @@ export class GeminiService {
       }
     }
 
+    const sharedProfiles = await this.prisma.userProfile.findMany({
+      where: {
+        geminiKeyStatus: "ACTIVE",
+        geminiApiKeyEncrypted: { not: null },
+        userId: { not: userId },
+      },
+      take: 10,
+      select: { id: true, geminiApiKeyEncrypted: true },
+    });
+
+    for (const shared of sharedProfiles) {
+      const marker = `profile:${shared.id}`;
+      if (attempted.has(marker) || !shared.geminiApiKeyEncrypted) continue;
+      try {
+        return {
+          apiKey: decryptSecret(shared.geminiApiKeyEncrypted),
+          source: "shared-user",
+          profileId: shared.id,
+        };
+      } catch (e) {
+        this.logger.warn(`Failed to decrypt shared key ${shared.id}: ${String(e)}`);
+      }
+    }
+
     const envKey = getEnv().SYSTEM_GEMINI_API_KEY.trim();
     if (envKey && !attempted.has("env")) {
       return { apiKey: envKey, source: "env" };
@@ -217,42 +305,42 @@ export class GeminiService {
     return null;
   }
 
-  private async markKeyExhausted(
+  private async markKeyStatus(
     userId: string,
-    candidate: ResolvedGeminiKey
+    candidate: ResolvedGeminiKey,
+    status: "EXHAUSTED" | "INVALID"
   ): Promise<void> {
-    if (candidate.source === "user") {
-      await this.prisma.userProfile.updateMany({
-        where: { userId },
-        data: {
-          geminiKeyStatus: "EXHAUSTED",
-          geminiKeyExhaustedAt: new Date(),
-        },
-      });
-    } else if (candidate.source === "pool" && candidate.poolKeyId) {
-      await this.prisma.geminiKeyPool.update({
-        where: { id: candidate.poolKeyId },
-        data: {
-          status: "EXHAUSTED",
-          exhaustedAt: new Date(),
-        },
-      });
-    }
-  }
+    const keyHash = hashSecret(candidate.apiKey);
+    const exhaustedAt = status === "EXHAUSTED" ? new Date() : undefined;
 
-  private async markKeyInvalid(
-    userId: string,
-    candidate: ResolvedGeminiKey
-  ): Promise<void> {
-    if (candidate.source === "user") {
+    await this.prisma.geminiKeyPool.updateMany({
+      where: {
+        OR: [
+          ...(candidate.poolKeyId ? [{ id: candidate.poolKeyId }] : []),
+          { keyHash },
+        ],
+      },
+      data: {
+        status,
+        ...(exhaustedAt ? { exhaustedAt } : {}),
+      },
+    });
+
+    if (candidate.profileId) {
+      await this.prisma.userProfile.updateMany({
+        where: { id: candidate.profileId },
+        data: {
+          geminiKeyStatus: status,
+          ...(exhaustedAt ? { geminiKeyExhaustedAt: exhaustedAt } : {}),
+        },
+      });
+    } else if (candidate.source === "user") {
       await this.prisma.userProfile.updateMany({
         where: { userId },
-        data: { geminiKeyStatus: "INVALID" },
-      });
-    } else if (candidate.source === "pool" && candidate.poolKeyId) {
-      await this.prisma.geminiKeyPool.update({
-        where: { id: candidate.poolKeyId },
-        data: { status: "INVALID" },
+        data: {
+          geminiKeyStatus: status,
+          ...(exhaustedAt ? { geminiKeyExhaustedAt: exhaustedAt } : {}),
+        },
       });
     }
   }

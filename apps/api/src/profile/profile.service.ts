@@ -91,10 +91,13 @@ export class ProfileService {
       data.geminiApiKeyEncrypted = null;
       data.geminiKeyStatus = "NONE";
       data.geminiKeyExhaustedAt = null;
+      await this.geminiService.removeContributedGlobalKeys(userId);
     } else if (input.geminiApiKey) {
-      data.geminiApiKeyEncrypted = encryptSecret(input.geminiApiKey.trim());
+      const trimmedKey = input.geminiApiKey.trim();
+      data.geminiApiKeyEncrypted = encryptSecret(trimmedKey);
       data.geminiKeyStatus = "ACTIVE";
       data.geminiKeyExhaustedAt = null;
+      await this.geminiService.registerGlobalKey(trimmedKey, userId);
     }
 
     const saved = existing

@@ -70,16 +70,19 @@ model UserProfile {
 }
 
 model GeminiKeyPool {
-  id              String          @id @default(auto()) @map("_id") @db.ObjectId
-  label           String?
-  keyEncrypted    String
-  status          GeminiKeyStatus @default(ACTIVE)
-  lastUsedAt      DateTime?
-  exhaustedAt     DateTime?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  id                  String          @id @default(auto()) @map("_id") @db.ObjectId
+  label               String?
+  keyEncrypted        String
+  keyHash             String?
+  contributedByUserId String?         @db.ObjectId
+  status              GeminiKeyStatus @default(ACTIVE)
+  lastUsedAt          DateTime?
+  exhaustedAt         DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
   @@index([status])
+  @@index([keyHash])
 }
 
 model SavedJob {

@@ -1,13 +1,21 @@
 "use client";
 
-import { Briefcase, MailCheck, ShieldCheck, Sparkles, UserCircle2 } from "lucide-react";
+import {
+  Briefcase,
+  Home,
+  MailCheck,
+  ShieldCheck,
+  Sparkles,
+  UserCircle2,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Saved Jobs", icon: Briefcase },
-  { href: "/profile", label: "Profile & AI Setup", icon: UserCircle2 },
-  { href: "/auto-mail", label: "Auto-Mail Setup", icon: MailCheck },
+  { href: "/", label: "Home", icon: Home },
+  { href: "/dashboard", label: "Saved Jobs", icon: Briefcase },
+  { href: "/profile", label: "Profile", icon: UserCircle2 },
+  { href: "/auto-mail", label: "Auto-Mail", icon: MailCheck },
   { href: "/privacy", label: "Privacy", icon: ShieldCheck },
 ] as const;
 
