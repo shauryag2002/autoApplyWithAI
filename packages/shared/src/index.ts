@@ -1,15 +1,29 @@
 import { z } from "zod";
 import {
   ScreeningAnswerItemSchema,
+  ScreeningCategorySchema,
   SkillExperienceItemSchema,
+  type ScreeningCategory,
 } from "./screening";
 
 export * from "./screening";
 
-export const JobSourceSchema = z.enum(["instahyre", "naukri", "wellfound", "uplers"]);
+export const JobSourceSchema = z.enum([
+  "instahyre",
+  "naukri",
+  "wellfound",
+  "uplers",
+  "external",
+]);
 export type JobSource = z.infer<typeof JobSourceSchema>;
 
-export const SavedJobStatusSchema = z.enum(["PENDING", "APPLIED", "ARCHIVED"]);
+export const SavedJobStatusSchema = z.enum([
+  "PENDING",
+  "APPLIED",
+  "NEEDS_REVIEW",
+  "FAILED",
+  "ARCHIVED",
+]);
 export type SavedJobStatus = z.infer<typeof SavedJobStatusSchema>;
 
 export const EmailSchema = z.string().trim().email().toLowerCase();
@@ -236,6 +250,489 @@ export const AutofillResumeResultSchema = z.object({
   skillExperiences: z.array(SkillExperienceItemSchema).default([]),
 });
 export type AutofillResumeResult = z.infer<typeof AutofillResumeResultSchema>;
+
+export const DomSnapshotElementSchema = z.object({
+  id: z.string().trim().min(1).max(32),
+  tag: z.string().trim().min(1).max(40),
+  role: z.string().trim().max(40).optional(),
+  type: z.string().trim().max(40).optional(),
+  label: z.string().trim().max(240).optional(),
+  placeholder: z.string().trim().max(160).optional(),
+  value: z.string().max(400).optional(),
+  checked: z.boolean().optional(),
+  disabled: z.boolean().optional(),
+  required: z.boolean().optional(),
+  options: z.array(z.string().max(120)).max(80).optional(),
+  href: z.string().max(500).optional(),
+  context: z.string().max(160).optional(),
+});
+export type DomSnapshotElement = z.infer<typeof DomSnapshotElementSchema>;
+
+export const DomSnapshotSchema = z.object({
+  url: z.string().trim().min(1).max(2000),
+  pageTitle: z.string().max(500),
+  pageSummary: z.string().max(4000).optional(),
+  elements: z.array(DomSnapshotElementSchema).max(250),
+  extractedEmails: z.array(EmailSchema).max(50).optional(),
+  hasCaptchaFrame: z.boolean().optional(),
+  hasLoginWall: z.boolean().optional(),
+});
+export type DomSnapshot = z.infer<typeof DomSnapshotSchema>;
+
+export const AutoApplyHistoryItemSchema = z.object({
+  step: z.number().int().min(1),
+  action: z.string().max(40),
+  targetId: z.string().max(32).optional(),
+  value: z.string().max(300).optional(),
+  result: z.string().max(300),
+});
+export type AutoApplyHistoryItem = z.infer<typeof AutoApplyHistoryItemSchema>;
+
+export const AutoApplyStepRequestSchema = z.object({
+  url: z.string().trim().min(1).max(2000),
+  pageTitle: z.string().max(500),
+  snapshot: DomSnapshotSchema,
+  actionHistory: z.array(AutoApplyHistoryItemSchema).max(30).default([]),
+  autoSubmit: z.boolean().default(true),
+  hasStoredResume: z.boolean().default(false),
+  jobContext: z
+    .object({
+      title: z.string().max(300).optional(),
+      company: z.string().max(200).optional(),
+      location: z.string().max(200).optional(),
+    })
+    .optional(),
+});
+export type AutoApplyStepRequest = z.infer<typeof AutoApplyStepRequestSchema>;
+
+export const AutoApplyPauseReasonSchema = z.enum([
+  "captcha",
+  "login_wall",
+  "manual_review",
+]);
+export type AutoApplyPauseReason = z.infer<typeof AutoApplyPauseReasonSchema>;
+
+export const AutoApplyStepActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("click"),
+    targetId: z.string().trim().min(1).max(32),
+    note: z.string().max(240).optional(),
+  }),
+  z.object({
+    action: z.literal("type"),
+    targetId: z.string().trim().min(1).max(32),
+    value: z.string().max(4000),
+    note: z.string().max(240).optional(),
+  }),
+  z.object({
+    action: z.literal("select"),
+    targetId: z.string().trim().min(1).max(32),
+    value: z.string().max(300),
+    note: z.string().max(240).optional(),
+  }),
+  z.object({
+    action: z.literal("upload_resume"),
+    targetId: z.string().trim().min(1).max(32),
+    note: z.string().max(240).optional(),
+  }),
+  z.object({
+    action: z.literal("ready_to_submit"),
+    targetId: z.string().trim().min(1).max(32),
+    note: z.string().max(240).optional(),
+  }),
+  z.object({
+    action: z.literal("done"),
+    status: z.enum(["submitted", "already_applied"]),
+    reason: z.string().max(300),
+  }),
+  z.object({
+    action: z.literal("pause"),
+    reason: AutoApplyPauseReasonSchema,
+    detail: z.string().max(300).optional(),
+  }),
+]);
+export type AutoApplyStepAction = z.infer<typeof AutoApplyStepActionSchema>;
+
+export const AutoApplyBatchPlanSchema = z.object({
+  actions: z.array(AutoApplyStepActionSchema).min(1).max(25),
+});
+export type AutoApplyBatchPlan = z.infer<typeof AutoApplyBatchPlanSchema>;
+
+export function parseAutoApplyBatchPlan(
+  rawParsed: Record<string, unknown>
+): AutoApplyBatchPlan {
+  const batchCheck = AutoApplyBatchPlanSchema.safeParse(rawParsed);
+  if (batchCheck.success) {
+    return batchCheck.data;
+  }
+  const singleCheck = AutoApplyStepActionSchema.safeParse(rawParsed);
+  if (singleCheck.success) {
+    return { actions: [singleCheck.data] };
+  }
+  throw new Error(
+    `Model JSON did not match expected auto-apply action schema: ${batchCheck.error.message}`
+  );
+}
+
+function formatSnapshotElementLine(el: DomSnapshotElement): string {
+  const kind = el.role
+    ? `${el.tag}[role="${el.role}"]`
+    : el.type
+      ? `${el.tag}[${el.type}]`
+      : el.tag;
+  const parts: string[] = [`[${el.id}]`, kind];
+
+  if (el.label) parts.push(`label=${JSON.stringify(el.label)}`);
+  if (el.placeholder) parts.push(`placeholder=${JSON.stringify(el.placeholder)}`);
+  if (el.value) parts.push(`value=${JSON.stringify(el.value)}`);
+  if (typeof el.checked === "boolean") parts.push(`checked=${el.checked}`);
+  if (el.required) parts.push("required=true");
+  if (el.disabled) parts.push("disabled=true");
+  if (el.options?.length) {
+    parts.push(`options=${JSON.stringify(el.options.slice(0, 25))}`);
+  }
+  if (el.href) parts.push(`href=${JSON.stringify(el.href)}`);
+  if (el.context) parts.push(`ctx=${JSON.stringify(el.context)}`);
+
+  return parts.join(" ");
+}
+
+function serializeCandidateForPrompt(profile: UserProfileDto): string {
+  const customQa = profile.screeningAnswers
+    .slice(0, 30)
+    .map((q) => `  - Q: ${q.question} => ${q.answer}`)
+    .join("\n");
+  const skillExp = profile.skillExperiences
+    .slice(0, 25)
+    .map((s) => `${s.skill}: ${s.years}y`)
+    .join(", ");
+
+  return [
+    `Full Name: ${profile.fullName ?? ""}`,
+    `Email: ${profile.email}`,
+    `Phone: ${profile.phone ?? ""}`,
+    `Headline: ${profile.headline ?? ""}`,
+    `Target Roles: ${profile.targetRoles.join(", ")}`,
+    `Total Years of Experience: ${profile.yearsOfExperience ?? ""}`,
+    `Skills: ${profile.skills.join(", ")}`,
+    skillExp ? `Per-Skill Experience: ${skillExp}` : "",
+    `Current Location: ${profile.currentLocation ?? ""}`,
+    `Preferred Locations: ${profile.preferredLocations.join(", ")}`,
+    `Willing to Relocate: ${profile.willingToRelocate ? "Yes" : "No"}`,
+    `Work Mode: ${profile.workMode}`,
+    `Work Authorization: ${profile.workAuthorization ?? ""}`,
+    `Notice Period: ${profile.noticePeriod ?? ""}`,
+    `Current Salary / CTC: ${profile.currentSalary ?? ""}`,
+    `Expected Salary / CTC: ${profile.expectedSalary ?? ""}`,
+    `Education: ${profile.educationSummary ?? ""}`,
+    `LinkedIn URL: ${profile.linkedinUrl ?? ""}`,
+    `GitHub URL: ${profile.githubUrl ?? ""}`,
+    `Portfolio URL: ${profile.portfolioUrl ?? ""}`,
+    `LeetCode URL: ${profile.leetcodeUrl ?? ""}`,
+    `Google Drive Resume URL: ${profile.resumeDriveUrl ?? ""}`,
+    `Experience Summary: ${profile.experienceSummary ?? ""}`,
+    `Availability / Cover Note: ${profile.availabilityNote ?? profile.additionalInfo ?? ""}`,
+    customQa ? `Saved Golden Q&A:\n${customQa}` : "",
+    profile.resumeText
+      ? `Resume Excerpt:\n${profile.resumeText.slice(0, 2500)}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export function buildAutoApplyPrompt(
+  profile: UserProfileDto,
+  input: AutoApplyStepRequest
+): string {
+  const snapshotText = input.snapshot.elements
+    .map(formatSnapshotElementLine)
+    .join("\n");
+  const historyText = input.actionHistory.length
+    ? input.actionHistory
+        .slice(-12)
+        .map(
+          (item) =>
+            `Step ${item.step}: ${item.action}${item.targetId ? `(${item.targetId})` : ""}${item.value ? ` = ${JSON.stringify(item.value)}` : ""} -> ${item.result}`
+        )
+        .join("\n")
+    : "None yet";
+
+  const jobContextLine = input.jobContext
+    ? `Target Job Context: ${input.jobContext.title ?? "Software role"} at ${input.jobContext.company ?? "Company"}${input.jobContext.location ? ` (${input.jobContext.location})` : ""}`
+    : "Target Job Context: Match best open role for the candidate's targetRoles and skills.";
+
+  return `You are an autonomous browser job-application agent controlling one browser tab.
+Inspect the pruned interactive DOM snapshot and return a BATCH of sequential actions for EVERY visible fillable field on the current page in ONE JSON response (up to 15 actions per batch).
+
+STRICT SAFETY & CONTROL RULES:
+1. Only interact with IDs present in the snapshot (e.g. "e1", "e2"). Never invent targetIds.
+2. CAPTCHA / BOT WALL: If you see reCAPTCHA challenge, hCaptcha, Cloudflare Turnstile, or "Verify you are human", return {"actions":[{"action":"pause","reason":"captcha","detail":"..."}]}. Never retry a CAPTCHA.
+3. LOGIN / SIGN-IN WALL: If the page requires signing in or creating a password/account before applying, return {"actions":[{"action":"pause","reason":"login_wall","detail":"..."}]}.
+4. CAREERS LISTING PAGE: If the URL lands on a company careers listing with multiple job openings, return a single click action for the role matching Target Job Context or Target Roles & Skills.
+5. BATCH FORM FILLING: Fill ALL visible empty inputs/textareas/selects/checkboxes on the current page in a single "actions" array in top-to-bottom order. Put any navigation button ("Apply Now", "Next", "Continue") or final Submit button ("ready_to_submit") as the LAST action in the array.
+6. RESUME FILE UPLOAD: If there is an empty input[type="file"] or resume upload field and hasStoredResume=${input.hasStoredResume}, include {"action":"upload_resume","targetId":"..."}. If hasStoredResume=false and resume upload is mandatory, pause with "manual_review".
+7. CONFIRMATION / ALREADY APPLIED: ONLY return {"actions":[{"action":"done","status":"submitted"|"already_applied","reason":"..."}]} if the page explicitly shows submission confirmation ("Thank you for applying", "Application received", "Application submitted", "Already applied"). Never return "done" while empty form fields remain.
+8. FINAL SUBMIT BUTTON: When all visible required fields will be filled by this batch and the final button submits the application, end the batch with {"action":"ready_to_submit","targetId":"...","note":"..."} (never "click" on final submit).
+9. NEVER loop blindly: Check Action History. Skip fields that already have a populated value matching the candidate unless changing an invalid field.
+10. MISSING REQUIRED INFO: Never fabricate SSNs, visa numbers, or legal certifications missing from Candidate Profile. Pause with "manual_review" instead.
+
+CANDIDATE PROFILE:
+${serializeCandidateForPrompt(profile)}
+
+${jobContextLine}
+
+CURRENT PAGE:
+URL: ${input.url}
+Title: ${input.pageTitle}
+hasStoredResume: ${input.hasStoredResume}
+autoSubmit: ${input.autoSubmit}
+${input.snapshot.pageSummary ? `Page Text Summary:\n${input.snapshot.pageSummary}\n` : ""}
+ACTION HISTORY:
+${historyText}
+
+INTERACTIVE ELEMENTS SNAPSHOT:
+${snapshotText || "(No interactive elements found)"}
+
+Return ONLY valid JSON matching:
+{
+  "actions": [
+    {"action":"type","targetId":"e2","value":"...","note":"..."},
+    {"action":"select","targetId":"e3","value":"...","note":"..."},
+    {"action":"upload_resume","targetId":"e4","note":"..."},
+    {"action":"click","targetId":"e5","note":"..."},
+    {"action":"ready_to_submit","targetId":"e6","note":"..."}
+  ]
+}`;
+}
+
+export const AiProviderIdSchema = z.enum([
+  "groq",
+  "cerebras",
+  "openrouter",
+  "gemini",
+  "ollama",
+]);
+export type AiProviderId = z.infer<typeof AiProviderIdSchema>;
+
+export interface AiProviderModelOption {
+  id: string;
+  label: string;
+}
+
+export interface AiProviderMetadata {
+  id: AiProviderId;
+  name: string;
+  description: string;
+  keyPrefixHint: string;
+  docsUrl: string;
+  defaultModel: string;
+  requiresApiKey: boolean;
+  isLocalBrowserDirect?: boolean;
+  models: AiProviderModelOption[];
+}
+
+export const AI_PROVIDER_CATALOG: AiProviderMetadata[] = [
+  {
+    id: "ollama",
+    name: "Local Ollama (100% Free)",
+    description:
+      "Runs directly on your laptop at localhost:11434 from the Chrome extension — unlimited RPM/RPD, zero cost, zero cloud limits.",
+    keyPrefixHint: "http://localhost:11434/v1",
+    docsUrl: "https://ollama.com/download",
+    defaultModel: "qwen2.5:3b",
+    requiresApiKey: false,
+    isLocalBrowserDirect: true,
+    models: [
+      { id: "qwen2.5:3b", label: "Qwen 2.5 3B (Recommended Fast)" },
+      { id: "llama3.2:3b", label: "Llama 3.2 3B" },
+      { id: "qwen3:4b", label: "Qwen 3 4B" },
+      { id: "mistral:7b", label: "Mistral 7B" },
+    ],
+  },
+  {
+    id: "groq",
+    name: "Groq Cloud",
+    description:
+      "Ultra-fast LPU inference with free-tier JSON outputs — great cloud primary for live form filling.",
+    keyPrefixHint: "gsk_...",
+    docsUrl: "https://console.groq.com/keys",
+    defaultModel: "openai/gpt-oss-120b",
+    requiresApiKey: true,
+    models: [
+      { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B (Recommended)" },
+      { id: "openai/gpt-oss-20b", label: "GPT-OSS 20B (Fastest)" },
+      { id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B Versatile" },
+      { id: "qwen/qwen3-32b", label: "Qwen 3 32B" },
+    ],
+  },
+  {
+    id: "cerebras",
+    name: "Cerebras Cloud",
+    description:
+      "Generous ~1M free tokens/day & 30 RPM wafer-scale inference — ideal for large 50+ job queues.",
+    keyPrefixHint: "csk-...",
+    docsUrl: "https://cloud.cerebras.ai/",
+    defaultModel: "gpt-oss-120b",
+    requiresApiKey: true,
+    models: [
+      { id: "gpt-oss-120b", label: "GPT-OSS 120B (Recommended)" },
+      { id: "llama-3.3-70b", label: "Llama 3.3 70B" },
+      { id: "qwen-3-32b", label: "Qwen 3 32B" },
+    ],
+  },
+  {
+    id: "openrouter",
+    name: "OpenRouter Free Router",
+    description:
+      "Single free key that automatically routes across subsidized :free open models when others hit rate caps.",
+    keyPrefixHint: "sk-or-v1-...",
+    docsUrl: "https://openrouter.ai/keys",
+    defaultModel: "openrouter/free",
+    requiresApiKey: true,
+    models: [
+      { id: "openrouter/free", label: "OpenRouter Free Auto-Router (Recommended)" },
+      { id: "meta-llama/llama-3.3-70b-instruct:free", label: "Llama 3.3 70B :free" },
+      { id: "qwen/qwen3-coder:free", label: "Qwen 3 Coder :free" },
+    ],
+  },
+  {
+    id: "gemini",
+    name: "Google Gemini",
+    description:
+      "Google AI Studio free-tier models. Also powers native PDF resume parsing; automatically rotates models on demand spikes.",
+    keyPrefixHint: "AIza...",
+    docsUrl: "https://aistudio.google.com/apikey",
+    defaultModel: "gemini-2.5-flash",
+    requiresApiKey: true,
+    models: [
+      { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Recommended)" },
+      { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite" },
+      { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite" },
+    ],
+  },
+];
+
+export const AiProviderConfigDtoSchema = z.object({
+  provider: AiProviderIdSchema,
+  enabled: z.boolean(),
+  priority: z.number().int().min(1),
+  model: z.string(),
+  hasApiKey: z.boolean(),
+  hasSystemFallbackKey: z.boolean().default(false),
+  apiKeyMasked: z.string().nullable().optional(),
+  status: GeminiKeyStatusSchema,
+  lastError: z.string().nullable().optional(),
+  updatedAt: z.string().nullable().optional(),
+});
+export type AiProviderConfigDto = z.infer<typeof AiProviderConfigDtoSchema>;
+
+export const UpsertAiProviderSchema = z.object({
+  provider: AiProviderIdSchema,
+  enabled: z.boolean().optional(),
+  priority: z.number().int().min(1).max(20).optional(),
+  model: z.string().trim().min(1).max(120).optional(),
+  apiKey: z.string().trim().min(4).max(260).optional(),
+  clearApiKey: z.boolean().optional(),
+});
+export type UpsertAiProviderInput = z.infer<typeof UpsertAiProviderSchema>;
+
+export const ReorderAiProvidersSchema = z.object({
+  order: z.array(AiProviderIdSchema).min(1).max(20),
+});
+export type ReorderAiProvidersInput = z.infer<typeof ReorderAiProvidersSchema>;
+
+export const TestAiProviderSchema = z.object({
+  provider: AiProviderIdSchema,
+  model: z.string().trim().min(1).max(120).optional(),
+  apiKey: z.string().trim().min(4).max(260).optional(),
+});
+export type TestAiProviderInput = z.infer<typeof TestAiProviderSchema>;
+
+export interface ResumePdfResponse {
+  available: boolean;
+  base64: string | null;
+  fileName: string | null;
+  mimeType: string;
+  reason?: string;
+}
+
+export const GlobalQuestionDtoSchema = z.object({
+  id: z.string(),
+  normalizedKey: z.string(),
+  question: z.string(),
+  aliases: z.array(z.string()),
+  category: z.string(),
+  keywords: z.array(z.string()),
+  mappedRuleId: z.string().nullable().optional(),
+  encounterCount: z.number().int(),
+  firstSeenUrl: z.string().nullable().optional(),
+  alreadyAnswered: z.boolean().optional(),
+  userAnswer: z.string().nullable().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type GlobalQuestionDto = z.infer<typeof GlobalQuestionDtoSchema>;
+
+export const ResolveQuestionItemSchema = z.object({
+  targetId: z.string().trim().min(1).max(32),
+  label: z.string().trim().min(1).max(400),
+  options: z.array(z.string().max(120)).max(80).optional(),
+});
+
+export const ResolveQuestionsBatchSchema = z.object({
+  url: z.string().trim().max(2000).optional(),
+  questions: z.array(ResolveQuestionItemSchema).max(60),
+});
+export type ResolveQuestionsBatchInput = z.infer<typeof ResolveQuestionsBatchSchema>;
+
+export interface ResolvedQuestionMatch {
+  targetId: string;
+  label: string;
+  matched: boolean;
+  answer: string | null;
+  source: string;
+  globalQuestionId?: string;
+}
+
+export interface ResolveQuestionsBatchResponse {
+  matches: ResolvedQuestionMatch[];
+  recordedNewCount: number;
+}
+
+export const LearnQuestionSchema = z.object({
+  question: z.string().trim().min(3).max(400),
+  answer: z.string().trim().min(1).max(1000).optional(),
+  variantLabel: z.string().trim().min(3).max(400).optional(),
+  category: ScreeningCategorySchema.default("custom"),
+  mappedRuleId: z.string().trim().max(120).optional(),
+  url: z.string().trim().max(2000).optional(),
+  saveToUserProfile: z.boolean().default(true),
+});
+export type LearnQuestionInput = z.infer<typeof LearnQuestionSchema>;
+
+export const SuggestQuestionAnswersSchema = z.object({
+  questions: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(80),
+        question: z.string().trim().min(2).max(400),
+      })
+    )
+    .min(1)
+    .max(30),
+});
+export type SuggestQuestionAnswersInput = z.infer<
+  typeof SuggestQuestionAnswersSchema
+>;
+
+export interface SuggestedQuestionAnswer {
+  id: string;
+  question: string;
+  suggestedAnswer: string;
+  category: ScreeningCategory;
+  keywords: string[];
+}
 
 export const AnswerQuestionRequestSchema = z.object({
   question: z.string().trim().min(1).max(1000),

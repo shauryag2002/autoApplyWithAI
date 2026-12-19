@@ -2,6 +2,7 @@
 
 import {
   Briefcase,
+  Cpu,
   Home,
   LogIn,
   LogOut,
@@ -22,6 +23,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
   { href: "/dashboard", label: "Saved Jobs", icon: Briefcase },
   { href: "/profile", label: "Profile", icon: UserCircle2 },
+  { href: "/models", label: "Models", icon: Cpu },
   { href: "/auto-mail", label: "Auto-Mail", icon: MailCheck },
   { href: "/privacy", label: "Privacy", icon: ShieldCheck },
 ] as const;

@@ -19,17 +19,20 @@ import {
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
+import { ProfileCommunityQuestions } from "./ProfileCommunityQuestions";
 
 interface ProfileSummaryViewProps {
   authUser: AuthUser | null;
   profile: UserProfileDto;
   onEdit: () => void;
+  onProfileSynced?: () => void;
 }
 
 export function ProfileSummaryView({
   authUser,
   profile,
   onEdit,
+  onProfileSynced,
 }: ProfileSummaryViewProps) {
   const effectivePrompt =
     profile.customSystemPrompt?.trim() ||
@@ -388,6 +391,8 @@ export function ProfileSummaryView({
           </section>
         </div>
       </div>
+
+      <ProfileCommunityQuestions onProfileSynced={onProfileSynced} />
     </div>
   );
 }

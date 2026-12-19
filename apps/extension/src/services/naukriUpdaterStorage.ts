@@ -99,16 +99,9 @@ function openResumeDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveResumeFileToIdb(file: File): Promise<NaukriUpdaterConfig> {
-  const buffer = await file.arrayBuffer();
-  const record: StoredResumeFile = {
-    name: file.name,
-    type: file.type || "application/pdf",
-    size: file.size,
-    lastModified: file.lastModified || Date.now(),
-    buffer,
-  };
-
+async function writeResumeRecordToIdb(
+  record: StoredResumeFile
+): Promise<NaukriUpdaterConfig> {
   const db = await openResumeDb();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -130,6 +123,43 @@ export async function saveResumeFileToIdb(file: File): Promise<NaukriUpdaterConf
     resumeUploadedAt: new Date().toISOString(),
     mode: current.mode === "headline" ? "both" : current.mode,
   });
+}
+
+export async function saveResumeFileToIdb(file: File): Promise<NaukriUpdaterConfig> {
+  const buffer = await file.arrayBuffer();
+  return writeResumeRecordToIdb({
+    name: file.name,
+    type: file.type || "application/pdf",
+    size: file.size,
+    lastModified: file.lastModified || Date.now(),
+    buffer,
+  });
+}
+
+export function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  const cleaned = base64.replace(/^data:application\/pdf;base64,/i, "");
+  const binary = atob(cleaned);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+export async function saveResumeBase64ToIdb(params: {
+  base64: string;
+  fileName: string;
+  mimeType?: string;
+}): Promise<{ config: NaukriUpdaterConfig; buffer: ArrayBuffer }> {
+  const buffer = base64ToArrayBuffer(params.base64);
+  const config = await writeResumeRecordToIdb({
+    name: params.fileName || "resume.pdf",
+    type: params.mimeType || "application/pdf",
+    size: buffer.byteLength,
+    lastModified: Date.now(),
+    buffer,
+  });
+  return { config, buffer };
 }
 
 export async function getStoredResumeFileFromIdb(): Promise<StoredResumeFile | null> {

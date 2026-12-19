@@ -1,12 +1,20 @@
 import type {
+  AiProviderConfigDto,
   AuthResponse,
   AuthUser,
   AutofillResumeRequest,
   AutofillResumeResponse,
+  GlobalQuestionDto,
+  LearnQuestionInput,
+  ReorderAiProvidersInput,
   SavedJobDto,
   SavedJobStatus,
+  SuggestedQuestionAnswer,
+  SuggestQuestionAnswersInput,
+  TestAiProviderInput,
   UpdateProfileInput,
   UpdateSavedJobInput,
+  UpsertAiProviderInput,
   UserProfileDto,
 } from "@repo/shared";
 
@@ -34,6 +42,8 @@ export interface SavedJobsResponse {
     total: number;
     pending: number;
     applied: number;
+    needsReview?: number;
+    failed?: number;
     archived: number;
     uniqueHrEmails: number;
   };
@@ -190,5 +200,83 @@ export function autofillProfileFromResume(
     token,
     body: JSON.stringify(input),
   });
+}
+
+export function fetchAiProviders(token: string): Promise<AiProviderConfigDto[]> {
+  return requestJson<AiProviderConfigDto[]>("/ai/providers", { token });
+}
+
+export function upsertAiProvider(
+  token: string,
+  input: UpsertAiProviderInput
+): Promise<AiProviderConfigDto[]> {
+  return requestJson<AiProviderConfigDto[]>("/ai/providers", {
+    method: "PUT",
+    token,
+    body: JSON.stringify(input),
+  });
+}
+
+export function reorderAiProviders(
+  token: string,
+  input: ReorderAiProvidersInput
+): Promise<AiProviderConfigDto[]> {
+  return requestJson<AiProviderConfigDto[]>("/ai/providers/reorder", {
+    method: "PATCH",
+    token,
+    body: JSON.stringify(input),
+  });
+}
+
+export function testAiProvider(
+  token: string,
+  input: TestAiProviderInput
+): Promise<{ ok: boolean; model: string; message: string }> {
+  return requestJson<{ ok: boolean; model: string; message: string }>(
+    "/ai/providers/test",
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(input),
+    }
+  );
+}
+
+export function fetchCommunityQuestions(token: string): Promise<{
+  unanswered: GlobalQuestionDto[];
+  all: GlobalQuestionDto[];
+}> {
+  return requestJson<{
+    unanswered: GlobalQuestionDto[];
+    all: GlobalQuestionDto[];
+  }>("/questions/community", { token });
+}
+
+export function suggestQuestionAnswersWithAi(
+  token: string,
+  input: SuggestQuestionAnswersInput
+): Promise<{ suggestions: SuggestedQuestionAnswer[] }> {
+  return requestJson<{ suggestions: SuggestedQuestionAnswer[] }>(
+    "/questions/suggest-ai",
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(input),
+    }
+  );
+}
+
+export function learnCommunityQuestion(
+  token: string,
+  input: LearnQuestionInput
+): Promise<{ saved: true; globalQuestionId: string | null }> {
+  return requestJson<{ saved: true; globalQuestionId: string | null }>(
+    "/questions/learn",
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(input),
+    }
+  );
 }
 

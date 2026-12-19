@@ -14,6 +14,8 @@ export interface SavedJobsSummaryResponse {
     total: number;
     pending: number;
     applied: number;
+    needsReview: number;
+    failed: number;
     archived: number;
     uniqueHrEmails: number;
   };
@@ -143,11 +145,15 @@ export class SavedJobsService {
     const uniqueHrEmails = new Set<string>();
     let pending = 0;
     let applied = 0;
+    let needsReview = 0;
+    let failed = 0;
     let archived = 0;
 
     for (const job of allForUser) {
       if (job.status === "PENDING") pending += 1;
       else if (job.status === "APPLIED") applied += 1;
+      else if (job.status === "NEEDS_REVIEW") needsReview += 1;
+      else if (job.status === "FAILED") failed += 1;
       else if (job.status === "ARCHIVED") archived += 1;
 
       for (const email of job.hrEmails) {
@@ -168,6 +174,8 @@ export class SavedJobsService {
         total: allForUser.length,
         pending,
         applied,
+        needsReview,
+        failed,
         archived,
         uniqueHrEmails: hrEmails.length,
       },

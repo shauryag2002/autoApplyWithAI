@@ -10,6 +10,8 @@ generator client {
 enum SavedJobStatus {
   PENDING
   APPLIED
+  NEEDS_REVIEW
+  FAILED
   ARCHIVED
 }
 
@@ -45,6 +47,17 @@ type ScreeningAnswer {
   keywords String[]
 }
 
+type AiProviderCredential {
+  provider        String
+  enabled         Boolean         @default(true)
+  priority        Int             @default(1)
+  model           String
+  apiKeyEncrypted String?
+  status          GeminiKeyStatus @default(NONE)
+  lastError       String?
+  updatedAt       DateTime        @default(now())
+}
+
 model UserProfile {
   id                    String            @id @default(auto()) @map("_id") @db.ObjectId
   userId                String            @unique @db.ObjectId
@@ -69,6 +82,7 @@ model UserProfile {
   resumeDriveUrl        String?
   resumeFileName        String?
   resumeText            String?
+  resumePdfBase64       String?
   portfolioUrl          String?
   githubUrl             String?
   linkedinUrl           String?
@@ -87,6 +101,7 @@ model UserProfile {
   timezone             String          @default("Asia/Kolkata")
   additionalInfo       String?
   customSystemPrompt   String?
+  aiProviders          AiProviderCredential[]
   geminiApiKeyEncrypted String?
   geminiKeyStatus      GeminiKeyStatus @default(NONE)
   geminiKeyExhaustedAt DateTime?
@@ -108,6 +123,22 @@ model GeminiKeyPool {
 
   @@index([status])
   @@index([keyHash])
+}
+
+model GlobalQuestion {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  normalizedKey  String   @unique
+  question       String
+  aliases        String[] @default([])
+  category       String   @default("custom")
+  keywords       String[] @default([])
+  mappedRuleId   String?
+  encounterCount Int      @default(1)
+  firstSeenUrl   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([encounterCount])
 }
 
 model SavedJob {

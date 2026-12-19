@@ -140,6 +140,7 @@ export default function ProfilePage() {
                 setError(null);
                 setIsEditing(true);
               }}
+              onProfileSynced={() => void reload()}
             />
           )}
         </main>

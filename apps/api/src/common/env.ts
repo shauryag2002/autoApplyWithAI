@@ -15,6 +15,9 @@ const EnvSchema = z.object({
     .optional()
     .default("dev-only-encryption-secret-32chars"),
   SYSTEM_GEMINI_API_KEY: z.string().optional().default(""),
+  GROQ_API_KEY: z.string().optional().default(""),
+  CEREBRAS_API_KEY: z.string().optional().default(""),
+  OPENROUTER_API_KEY: z.string().optional().default(""),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
@@ -34,6 +37,11 @@ export function getEnv(): AppEnv {
     JWT_SECRET: process.env.JWT_SECRET,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     CORS_ORIGINS: process.env.CORS_ORIGINS,
+    ENCRYPTION_KEY: process.env.ENCRYPTION_KEY,
+    SYSTEM_GEMINI_API_KEY: process.env.SYSTEM_GEMINI_API_KEY,
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    CEREBRAS_API_KEY: process.env.CEREBRAS_API_KEY,
+    OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
   });
 
   if (!parsed.success) {

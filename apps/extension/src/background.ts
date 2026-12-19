@@ -7,10 +7,12 @@ import type {
 import type { ExtensionMessage, ExtensionStatusResponse } from "./core/types";
 import {
   answerQuestionViaApi,
+  fetchBackendResumePdf,
   fetchUserProfileFromApi,
   saveJobToApi,
 } from "./services/api";
 import { signInWithGoogle, signOutGoogle } from "./services/auth";
+import { SavedJobsQueueRunner } from "./engine/SavedJobsQueueRunner";
 import {
   arrayBufferToBase64,
   getNaukriUpdaterConfig,
@@ -18,12 +20,15 @@ import {
   getStoredResumeFileFromIdb,
   saveNaukriUpdaterConfig,
   saveNaukriUpdaterStatus,
+  saveResumeBase64ToIdb,
 } from "./services/naukriUpdaterStorage";
 import {
   getAuthSession,
   getCachedUserProfile,
   getLocalSavedSummary,
   markLocalJobSynced,
+  setAiAutoSubmitSetting,
+  setAiFreeModeSetting,
   setCachedUserProfile,
   upsertLocalSavedJob,
 } from "./services/storage";
@@ -55,6 +60,7 @@ let activeSearchTabId: number | null = null;
 const NAUKRI_DAILY_RESUME_ALARM = "naukri-daily-resume-refresh";
 const NAUKRI_PROFILE_URL = "https://www.naukri.com/mnjuser/profile";
 let isNaukriRefreshRunning = false;
+const savedJobsRunner = new SavedJobsQueueRunner();
 
 function computeNextDailyRunTimestamp(hour: number, minute: number): number {
   const now = new Date();
@@ -119,6 +125,25 @@ async function runNaukriProfileRefresh(
         resumeBase64 = arrayBufferToBase64(storedResume.buffer);
         resumeFileName = storedResume.name;
         resumeMimeType = storedResume.type;
+      } else {
+        const session = await getAuthSession();
+        if (session?.accessToken) {
+          const remote = await fetchBackendResumePdf(session.accessToken).catch(
+            () => null
+          );
+          if (remote?.available && remote.base64) {
+            const fileName = remote.fileName || "resume.pdf";
+            const mimeType = remote.mimeType || "application/pdf";
+            await saveResumeBase64ToIdb({
+              base64: remote.base64,
+              fileName,
+              mimeType,
+            });
+            resumeBase64 = remote.base64;
+            resumeFileName = fileName;
+            resumeMimeType = mimeType;
+          }
+        }
       }
     }
 
@@ -528,9 +553,9 @@ async function sendMessageWithRetry(
 async function openAndResolveCareerTab(
   targetUrl: string,
   waitMs = 750
-): Promise<string | null> {
+): Promise<{ url: string | null; extractedEmails: string[] }> {
   if (!isHttpUrl(targetUrl)) {
-    return null;
+    return { url: null, extractedEmails: [] };
   }
 
   let careerTabId: number | undefined;
@@ -541,7 +566,7 @@ async function openAndResolveCareerTab(
     });
     careerTabId = careerTab.id;
     if (careerTabId === undefined) {
-      return null;
+      return { url: null, extractedEmails: [] };
     }
 
     let latestUrl = isHttpUrl(careerTab.pendingUrl)
@@ -627,10 +652,34 @@ async function openAndResolveCareerTab(
       !isIntermediateBoardUrl(finalCandidate) &&
       !finalCandidate.includes("#instahyre=")
     ) {
-      return finalCandidate;
+      let extractedEmails: string[] = [];
+      try {
+        const snapRes = await Promise.race([
+          new Promise<ExtensionStatusResponse | undefined>((resolve) => {
+            chrome.tabs.sendMessage(
+              careerTabId!,
+              { type: "CAPTURE_DOM_SNAPSHOT" } satisfies ExtensionMessage,
+              (response?: ExtensionStatusResponse) => {
+                if (chrome.runtime.lastError) {
+                  resolve(undefined);
+                  return;
+                }
+                resolve(response);
+              }
+            );
+          }),
+          new Promise<undefined>((resolve) =>
+            setTimeout(() => resolve(undefined), 1500)
+          ),
+        ]);
+        extractedEmails = snapRes?.domSnapshot?.extractedEmails ?? [];
+      } catch {
+        extractedEmails = [];
+      }
+      return { url: finalCandidate, extractedEmails };
     }
 
-    return null;
+    return { url: null, extractedEmails: [] };
   } finally {
     if (careerTabId !== undefined) {
       await chrome.tabs.remove(careerTabId).catch(() => {});
@@ -644,6 +693,7 @@ async function handleResolveAndOpenCareerUrl(
 ): Promise<ExtensionStatusResponse> {
   const workPromise = (async (): Promise<ExtensionStatusResponse> => {
     let finalUrl: string | null = null;
+    let resolvedEmails: string[] = [];
     const existingSession =
       senderTabId !== undefined
         ? (activeCaptures.get(senderTabId) ?? tabCaptureHistory.get(senderTabId))
@@ -673,10 +723,12 @@ async function handleResolveAndOpenCareerUrl(
     }
 
     if (!finalUrl) {
-      finalUrl = await openAndResolveCareerTab(
+      const resolved = await openAndResolveCareerTab(
         message.targetUrl,
         message.waitMs ?? 750
       );
+      finalUrl = resolved.url;
+      resolvedEmails = resolved.extractedEmails;
     }
 
     if (
@@ -685,9 +737,18 @@ async function handleResolveAndOpenCareerUrl(
       !isIntermediateBoardUrl(finalUrl) &&
       !finalUrl.includes("#instahyre=")
     ) {
+      const session = await getAuthSession().catch(() => null);
+      const userEmail = session?.user?.email?.trim().toLowerCase();
+      const filteredResolved = resolvedEmails.filter(
+        (email) => email.trim().toLowerCase() !== userEmail
+      );
+      const mergedEmails = Array.from(
+        new Set([...message.draft.hrEmails, ...filteredResolved])
+      );
       const finalJob: CreateSavedJobInput = {
         ...message.draft,
         externalUrl: finalUrl,
+        hrEmails: mergedEmails,
       };
       await handleSaveExternalJob({ type: "SAVE_EXTERNAL_JOB", job: finalJob });
       const outcome: ExtensionStatusResponse["outcome"] = {
@@ -1106,6 +1167,114 @@ chrome.runtime.onMessage.addListener(
         .then(({ outcome, naukriUpdater }) =>
           sendResponse({ ok: true, outcome, naukriUpdater })
         )
+        .catch((error: unknown) =>
+          sendResponse({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          })
+        );
+      return true;
+    }
+
+    if (message.type === "GET_AI_ENGINE_STATE") {
+      void savedJobsRunner
+        .getState()
+        .then((aiRunnerState) => sendResponse({ ok: true, aiRunnerState }))
+        .catch((error: unknown) =>
+          sendResponse({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          })
+        );
+      return true;
+    }
+
+    if (message.type === "SET_AI_AUTO_SUBMIT") {
+      void (async () => {
+        await setAiAutoSubmitSetting(message.autoSubmit);
+        return savedJobsRunner.setAutoSubmit(message.autoSubmit);
+      })()
+        .then((aiRunnerState) => sendResponse({ ok: true, aiRunnerState }))
+        .catch((error: unknown) =>
+          sendResponse({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          })
+        );
+      return true;
+    }
+
+    if (message.type === "SET_AI_FREE_MODE") {
+      void (async () => {
+        await setAiFreeModeSetting(message.aiFreeMode);
+        return savedJobsRunner.setAiFreeMode(message.aiFreeMode);
+      })()
+        .then((aiRunnerState) => sendResponse({ ok: true, aiRunnerState }))
+        .catch((error: unknown) =>
+          sendResponse({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          })
+        );
+      return true;
+    }
+
+    if (message.type === "FILL_ACTIVE_TAB_FORM") {
+      void savedJobsRunner
+        .runSingleActiveTab(message.tabId)
+        .then((aiRunnerState) => sendResponse({ ok: true, aiRunnerState }))
+        .catch((error: unknown) =>
+          sendResponse({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          })
+        );
+      return true;
+    }
+
+    if (message.type === "START_SAVED_JOBS_RUNNER") {
+      void savedJobsRunner
+        .startBatchQueue()
+        .then((aiRunnerState) => sendResponse({ ok: true, aiRunnerState }))
+        .catch((error: unknown) =>
+          sendResponse({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          })
+        );
+      return true;
+    }
+
+    if (message.type === "PAUSE_SAVED_JOBS_RUNNER") {
+      void savedJobsRunner
+        .pause()
+        .then((aiRunnerState) => sendResponse({ ok: true, aiRunnerState }))
+        .catch((error: unknown) =>
+          sendResponse({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          })
+        );
+      return true;
+    }
+
+    if (message.type === "RESUME_SAVED_JOBS_RUNNER") {
+      void savedJobsRunner
+        .resume()
+        .then((aiRunnerState) => sendResponse({ ok: true, aiRunnerState }))
+        .catch((error: unknown) =>
+          sendResponse({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          })
+        );
+      return true;
+    }
+
+    if (message.type === "STOP_SAVED_JOBS_RUNNER") {
+      void savedJobsRunner
+        .stop()
+        .then((aiRunnerState) => sendResponse({ ok: true, aiRunnerState }))
         .catch((error: unknown) =>
           sendResponse({
             ok: false,

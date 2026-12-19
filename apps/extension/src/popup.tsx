@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import ShinyText from "./components/ShinyText";
 import SpotlightCard from "./components/SpotlightCard";
 import { ActivityLog } from "./components/popup/ActivityLog";
+import { AiAutoApplyCard } from "./components/popup/AiAutoApplyCard";
 import { AuthBar } from "./components/popup/AuthBar";
 import { ControlPanel } from "./components/popup/ControlPanel";
 import { NaukriDailyBoostCard } from "./components/popup/NaukriDailyBoostCard";
@@ -14,6 +15,7 @@ import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
 import { resolveStrategyForUrl } from "./core/registry";
 import type {
+  AiRunnerState,
   AuthSession,
   AutoApplyState,
   ExtensionMessage,
@@ -51,6 +53,7 @@ function IndexPopup() {
   });
   const [naukriUpdater, setNaukriUpdater] =
     useState<NaukriUpdaterSnapshot | null>(null);
+  const [aiRunnerState, setAiRunnerState] = useState<AiRunnerState | null>(null);
   const [delayMs, setDelayMs] = useState<number>(2500);
   const [error, setError] = useState<string | null>(null);
 
@@ -137,6 +140,12 @@ function IndexPopup() {
       }
     });
 
+    sendToBackground({ type: "GET_AI_ENGINE_STATE" }, (res) => {
+      if (res?.aiRunnerState) {
+        setAiRunnerState(res.aiRunnerState);
+      }
+    });
+
     const handleStorageChange = (
       changes: Record<string, chrome.storage.StorageChange>,
       areaName: string
@@ -156,6 +165,24 @@ function IndexPopup() {
             setSavedSummary(res.savedSummary);
           }
         });
+      }
+      const aiRunnerChange = changes[STORAGE_KEYS.AI_RUNNER_STATE];
+      if (aiRunnerChange?.newValue) {
+        setAiRunnerState(aiRunnerChange.newValue as AiRunnerState);
+      }
+      const aiAutoSubmitChange = changes[STORAGE_KEYS.AI_AUTO_SUBMIT];
+      if (typeof aiAutoSubmitChange?.newValue === "boolean") {
+        const nextAutoSubmit = aiAutoSubmitChange.newValue;
+        setAiRunnerState((prev) =>
+          prev ? { ...prev, autoSubmit: nextAutoSubmit } : prev
+        );
+      }
+      const aiFreeModeChange = changes[STORAGE_KEYS.AI_FREE_MODE];
+      if (typeof aiFreeModeChange?.newValue === "boolean") {
+        const nextAiFree = aiFreeModeChange.newValue;
+        setAiRunnerState((prev) =>
+          prev ? { ...prev, aiFreeMode: nextAiFree } : prev
+        );
       }
       if (
         changes[STORAGE_KEYS.NAUKRI_UPDATER_CONFIG] ||
@@ -248,6 +275,65 @@ function IndexPopup() {
     sendToBackground({ type: "RUN_NAUKRI_PROFILE_REFRESH_NOW" }, (res) => {
       if (res?.naukriUpdater) {
         setNaukriUpdater(res.naukriUpdater);
+      }
+    });
+  };
+
+  const handleToggleAiAutoSubmit = (autoSubmit: boolean) => {
+    sendToBackground({ type: "SET_AI_AUTO_SUBMIT", autoSubmit }, (res) => {
+      if (res?.aiRunnerState) {
+        setAiRunnerState(res.aiRunnerState);
+      }
+    });
+  };
+
+  const handleToggleAiFreeMode = (aiFreeMode: boolean) => {
+    sendToBackground({ type: "SET_AI_FREE_MODE", aiFreeMode }, (res) => {
+      if (res?.aiRunnerState) {
+        setAiRunnerState(res.aiRunnerState);
+      }
+    });
+  };
+
+  const handleFillCurrentForm = () => {
+    if (tabId === null) {
+      return;
+    }
+    sendToBackground({ type: "FILL_ACTIVE_TAB_FORM", tabId }, (res) => {
+      if (res?.aiRunnerState) {
+        setAiRunnerState(res.aiRunnerState);
+      }
+    });
+  };
+
+  const handleStartAiBatch = () => {
+    sendToBackground({ type: "START_SAVED_JOBS_RUNNER" }, (res) => {
+      if (res?.aiRunnerState) {
+        setAiRunnerState(res.aiRunnerState);
+      }
+    });
+  };
+
+  const handlePauseAiBatch = () => {
+    sendToBackground({ type: "PAUSE_SAVED_JOBS_RUNNER" }, (res) => {
+      if (res?.aiRunnerState) {
+        setAiRunnerState(res.aiRunnerState);
+      }
+    });
+  };
+
+  const handleResumeAiBatch = () => {
+    sendToBackground({ type: "RESUME_SAVED_JOBS_RUNNER" }, (res) => {
+      if (res?.aiRunnerState) {
+        setAiRunnerState(res.aiRunnerState);
+      }
+    });
+  };
+
+  const handleStopAiBatch = () => {
+    sendToBackground({ type: "STOP_SAVED_JOBS_RUNNER" }, (res) => {
+      if (res?.aiRunnerState) {
+        setAiRunnerState(res.aiRunnerState);
       }
     });
   };
@@ -366,6 +452,19 @@ function IndexPopup() {
           <ActivityLog logs={state?.logs ?? []} />
         </div>
       )}
+
+      <AiAutoApplyCard
+        runnerState={aiRunnerState}
+        activeTabId={tabId}
+        isAuthenticated={Boolean(session?.accessToken)}
+        onToggleAutoSubmit={handleToggleAiAutoSubmit}
+        onToggleAiFreeMode={handleToggleAiFreeMode}
+        onFillCurrentForm={handleFillCurrentForm}
+        onStartBatch={handleStartAiBatch}
+        onPauseBatch={handlePauseAiBatch}
+        onResumeBatch={handleResumeAiBatch}
+        onStopBatch={handleStopAiBatch}
+      />
 
       <NaukriDailyBoostCard
         snapshot={naukriUpdater}

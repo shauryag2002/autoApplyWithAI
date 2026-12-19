@@ -4,6 +4,8 @@ import { cn } from "../../lib/cn";
 const STATUS_STYLES: Record<SavedJobStatus, string> = {
   PENDING: "border-amber-500/30 bg-amber-500/10 text-amber-300",
   APPLIED: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+  NEEDS_REVIEW: "border-sky-500/30 bg-sky-500/10 text-sky-300",
+  FAILED: "border-red-500/30 bg-red-500/10 text-red-300",
   ARCHIVED: "border-zinc-700 bg-zinc-800 text-zinc-400",
 };
 

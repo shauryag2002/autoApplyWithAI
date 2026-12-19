@@ -1,5 +1,5 @@
 import type { CreateSavedJobInput, UserProfileDto } from "@repo/shared";
-import type { AuthSession, LocalSavedJob } from "../core/types";
+import type { AiRunnerState, AuthSession, LocalSavedJob } from "../core/types";
 
 export const STORAGE_KEYS = {
   AUTO_APPLY_STATE: "autoApplyState",
@@ -8,6 +8,9 @@ export const STORAGE_KEYS = {
   USER_PROFILE: "cachedUserProfile",
   NAUKRI_UPDATER_CONFIG: "naukriUpdaterConfig",
   NAUKRI_UPDATER_STATUS: "naukriUpdaterStatus",
+  AI_AUTO_SUBMIT: "aiAutoSubmit",
+  AI_FREE_MODE: "aiFreeMode",
+  AI_RUNNER_STATE: "aiRunnerState",
 } as const;
 
 export async function getAuthSession(): Promise<AuthSession | null> {
@@ -106,5 +109,58 @@ export async function getLocalSavedSummary(): Promise<{
     pendingCount: jobs.length,
     hrEmailCount: emails.size,
   };
+}
+
+export async function getAiAutoSubmitSetting(): Promise<boolean> {
+  const result = await chrome.storage.local.get(STORAGE_KEYS.AI_AUTO_SUBMIT);
+  const stored = result[STORAGE_KEYS.AI_AUTO_SUBMIT];
+  return typeof stored === "boolean" ? stored : true;
+}
+
+export async function setAiAutoSubmitSetting(enabled: boolean): Promise<boolean> {
+  await chrome.storage.local.set({ [STORAGE_KEYS.AI_AUTO_SUBMIT]: enabled });
+  return enabled;
+}
+
+export async function getAiFreeModeSetting(): Promise<boolean> {
+  const result = await chrome.storage.local.get(STORAGE_KEYS.AI_FREE_MODE);
+  const stored = result[STORAGE_KEYS.AI_FREE_MODE];
+  return typeof stored === "boolean" ? stored : false;
+}
+
+export async function setAiFreeModeSetting(enabled: boolean): Promise<boolean> {
+  await chrome.storage.local.set({ [STORAGE_KEYS.AI_FREE_MODE]: enabled });
+  return enabled;
+}
+
+export async function getAiRunnerState(): Promise<AiRunnerState> {
+  const [result, autoSubmit, aiFreeMode] = await Promise.all([
+    chrome.storage.local.get(STORAGE_KEYS.AI_RUNNER_STATE),
+    getAiAutoSubmitSetting(),
+    getAiFreeModeSetting(),
+  ]);
+  const stored = result[STORAGE_KEYS.AI_RUNNER_STATE] as
+    | Partial<AiRunnerState>
+    | undefined;
+  return {
+    mode: stored?.mode ?? "idle",
+    status: stored?.status ?? "idle",
+    autoSubmit,
+    aiFreeMode,
+    totalJobs: stored?.totalJobs ?? 0,
+    processedCount: stored?.processedCount ?? 0,
+    currentIndex: stored?.currentIndex ?? 0,
+    currentJobTitle: stored?.currentJobTitle,
+    currentCompany: stored?.currentCompany,
+    appliedCount: stored?.appliedCount ?? 0,
+    reviewCount: stored?.reviewCount ?? 0,
+    failedCount: stored?.failedCount ?? 0,
+    lastMessage: stored?.lastMessage ?? "Ready to fill forms or run saved queue.",
+    logs: stored?.logs ?? [],
+  };
+}
+
+export async function saveAiRunnerState(state: AiRunnerState): Promise<void> {
+  await chrome.storage.local.set({ [STORAGE_KEYS.AI_RUNNER_STATE]: state });
 }
 

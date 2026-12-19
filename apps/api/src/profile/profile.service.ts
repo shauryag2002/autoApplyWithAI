@@ -6,6 +6,7 @@ import {
   type AnswerQuestionResponse,
   type EmailTone,
   type GeminiKeyStatus,
+  type ResumePdfResponse,
   type ScreeningAnswerItem,
   type ScreeningCategory,
   type SkillExperienceItem,
@@ -47,6 +48,82 @@ export class ProfileService {
     }
 
     return this.mapProfileToDto(user.email, profile);
+  }
+
+  public async getResumePdf(userId: string): Promise<ResumePdfResponse> {
+    const profile = await this.prisma.userProfile.findUnique({
+      where: { userId },
+      select: {
+        resumePdfBase64: true,
+        resumeDriveUrl: true,
+        resumeFileName: true,
+      },
+    });
+
+    if (!profile) {
+      return {
+        available: false,
+        base64: null,
+        fileName: null,
+        mimeType: "application/pdf",
+        reason: "No candidate profile found.",
+      };
+    }
+
+    const rawName = profile.resumeFileName?.trim() || "resume.pdf";
+    const fileName = rawName.toLowerCase().endsWith(".pdf")
+      ? rawName
+      : `${rawName}.pdf`;
+
+    if (profile.resumePdfBase64) {
+      return {
+        available: true,
+        base64: profile.resumePdfBase64,
+        fileName,
+        mimeType: "application/pdf",
+      };
+    }
+
+    if (!profile.resumeDriveUrl) {
+      return {
+        available: false,
+        base64: null,
+        fileName: null,
+        mimeType: "application/pdf",
+        reason: "No resume PDF or Google Drive link saved in backend Profile.",
+      };
+    }
+
+    try {
+      const base64 = await this.geminiService.downloadDrivePdfBase64(
+        profile.resumeDriveUrl
+      );
+      if (base64.length <= 7_500_000) {
+        await this.prisma.userProfile
+          .updateMany({
+            where: { userId },
+            data: { resumePdfBase64: base64 },
+          })
+          .catch(() => {});
+      }
+      return {
+        available: true,
+        base64,
+        fileName,
+        mimeType: "application/pdf",
+      };
+    } catch (error: unknown) {
+      return {
+        available: false,
+        base64: null,
+        fileName: null,
+        mimeType: "application/pdf",
+        reason:
+          error instanceof Error
+            ? error.message
+            : "Could not load resume PDF from Google Drive link.",
+      };
+    }
   }
 
   public async updateProfile(

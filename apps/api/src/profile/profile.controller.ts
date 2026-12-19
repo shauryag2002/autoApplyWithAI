@@ -39,6 +39,11 @@ export class ProfileController {
     return this.profileService.getProfile(user.userId);
   }
 
+  @Get("resume-pdf")
+  public getResumePdf(@CurrentUser() user: AuthenticatedUser) {
+    return this.profileService.getResumePdf(user.userId);
+  }
+
   @Patch()
   public updateProfile(
     @CurrentUser() user: AuthenticatedUser,

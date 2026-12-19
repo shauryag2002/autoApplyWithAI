@@ -6,7 +6,9 @@ import { cn } from "../../lib/cn";
 
 const TABS: { label: string; value: StatusFilter }[] = [
   { label: "Pending", value: "PENDING" },
+  { label: "Needs Review", value: "NEEDS_REVIEW" },
   { label: "Applied", value: "APPLIED" },
+  { label: "Failed", value: "FAILED" },
   { label: "Archived", value: "ARCHIVED" },
   { label: "All", value: "ALL" },
 ];

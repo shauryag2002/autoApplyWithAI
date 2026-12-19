@@ -8,10 +8,12 @@ import {
 } from "@nestjs/common";
 import {
   AutofillResumeResultSchema,
+  AutoApplyStepActionSchema,
   extractGoogleDriveResource,
   type AutofillResumeRequest,
   type AutofillResumeResponse,
   type AutofillResumeResult,
+  type AutoApplyStepAction,
 } from "@repo/shared";
 import { decryptSecret, encryptSecret, hashSecret } from "../common/crypto";
 import { getEnv } from "../common/env";
@@ -116,6 +118,19 @@ export class GeminiService {
     input: AutofillResumeRequest
   ): Promise<AutofillResumeResponse> {
     const pdfBase64 = await this.loadPdfBase64(input);
+    if (input.pdfBase64 && pdfBase64.length <= 7_500_000) {
+      await this.prisma.userProfile
+        .updateMany({
+          where: { userId },
+          data: {
+            resumePdfBase64: pdfBase64,
+            ...(input.fileName?.trim()
+              ? { resumeFileName: input.fileName.trim() }
+              : {}),
+          },
+        })
+        .catch(() => {});
+    }
     const attemptedSources = new Set<string>();
 
     // Try candidate keys across inline -> user -> global pool -> shared user keys -> env fallback
@@ -343,6 +358,10 @@ export class GeminiService {
         },
       });
     }
+  }
+
+  public async downloadDrivePdfBase64(resumeDriveUrl: string): Promise<string> {
+    return this.loadPdfBase64({ resumeDriveUrl });
   }
 
   private async loadPdfBase64(input: AutofillResumeRequest): Promise<string> {
@@ -620,6 +639,153 @@ Instruction: ${optionsHint} Return JSON {"answer": "..."}.`;
     }
 
     return null;
+  }
+
+  public async decideAutoApplyStep(
+    userId: string,
+    prompt: string
+  ): Promise<AutoApplyStepAction> {
+    const attemptedSources = new Set<string>();
+
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const candidate = await this.pickNextKey(userId, undefined, attemptedSources);
+      if (!candidate) {
+        break;
+      }
+
+      attemptedSources.add(
+        candidate.poolKeyId
+          ? `pool:${candidate.poolKeyId}`
+          : candidate.profileId
+            ? `profile:${candidate.profileId}`
+            : candidate.source
+      );
+
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(candidate.apiKey)}`;
+
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  action: {
+                    type: "STRING",
+                    enum: [
+                      "click",
+                      "type",
+                      "select",
+                      "upload_resume",
+                      "ready_to_submit",
+                      "done",
+                      "pause",
+                    ],
+                  },
+                  targetId: { type: "STRING" },
+                  value: { type: "STRING" },
+                  status: {
+                    type: "STRING",
+                    enum: ["submitted", "already_applied"],
+                  },
+                  reason: { type: "STRING" },
+                  detail: { type: "STRING" },
+                  note: { type: "STRING" },
+                },
+                required: ["action"],
+              },
+            },
+          }),
+        });
+
+        if (response.status === 429) {
+          throw new GeminiQuotaError("Gemini rate limit / quota exceeded");
+        }
+
+        const payload = (await response.json().catch(() => ({}))) as {
+          error?: { status?: string; message?: string };
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string }> };
+          }>;
+        };
+
+        if (!response.ok) {
+          const statusStr = payload.error?.status ?? "";
+          const errMsg =
+            payload.error?.message ?? `Gemini HTTP ${response.status}`;
+
+          if (
+            statusStr === "RESOURCE_EXHAUSTED" ||
+            errMsg.toLowerCase().includes("quota") ||
+            errMsg.toLowerCase().includes("rate limit")
+          ) {
+            throw new GeminiQuotaError(errMsg);
+          }
+
+          if (
+            response.status === 400 ||
+            response.status === 401 ||
+            response.status === 403
+          ) {
+            if (
+              errMsg.toLowerCase().includes("api key") ||
+              statusStr === "PERMISSION_DENIED" ||
+              statusStr === "UNAUTHENTICATED"
+            ) {
+              throw new GeminiInvalidKeyError(errMsg);
+            }
+          }
+
+          throw new BadRequestException(`Gemini step decision failed: ${errMsg}`);
+        }
+
+        if (candidate.poolKeyId) {
+          await this.prisma.geminiKeyPool.update({
+            where: { id: candidate.poolKeyId },
+            data: { lastUsedAt: new Date() },
+          });
+        }
+
+        const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          throw new BadRequestException("Gemini returned an empty step response");
+        }
+
+        const jsonText = rawText
+          .replace(/^```json\s*/i, "")
+          .replace(/^```\s*/i, "")
+          .replace(/\s*```$/i, "")
+          .trim();
+
+        const rawParsed = JSON.parse(jsonText) as Record<string, unknown>;
+        return AutoApplyStepActionSchema.parse(rawParsed);
+      } catch (err) {
+        if (err instanceof GeminiQuotaError) {
+          await this.markKeyStatus(userId, candidate, "EXHAUSTED");
+          continue;
+        }
+        if (err instanceof GeminiInvalidKeyError) {
+          await this.markKeyStatus(userId, candidate, "INVALID");
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    throw new HttpException(
+      {
+        message:
+          "No active Gemini API key with remaining quota is available. Please add one in Profile.",
+        code: "GEMINI_KEY_REQUIRED",
+        requiresUserApiKey: true,
+      },
+      HttpStatus.TOO_MANY_REQUESTS
+    );
   }
 }
 

@@ -2,9 +2,12 @@ import type {
   AnswerQuestionRequest,
   AnswerQuestionResponse,
   AuthUser,
+  AutoApplyStepAction,
   CreateSavedJobInput,
+  DomSnapshot,
   UserProfileDto,
 } from "@repo/shared";
+import type { AgentResumePayload } from "../lib/domSnapshot";
 
 export type JobBoardId = "instahyre" | "naukri" | "wellfound" | "uplers";
 
@@ -130,6 +133,39 @@ export interface NaukriUpdaterSnapshot {
   status: NaukriUpdaterStatus;
 }
 
+export interface AiRunnerLogEntry {
+  timestamp: string;
+  level: "info" | "success" | "warn" | "error";
+  message: string;
+}
+
+export type AiRunnerMode = "idle" | "single" | "batch";
+
+export type AiRunnerStatus =
+  | "idle"
+  | "running"
+  | "paused"
+  | "stopped"
+  | "completed"
+  | "error";
+
+export interface AiRunnerState {
+  mode: AiRunnerMode;
+  status: AiRunnerStatus;
+  autoSubmit: boolean;
+  aiFreeMode: boolean;
+  totalJobs: number;
+  processedCount: number;
+  currentIndex: number;
+  currentJobTitle?: string;
+  currentCompany?: string;
+  appliedCount: number;
+  reviewCount: number;
+  failedCount: number;
+  lastMessage: string;
+  logs: AiRunnerLogEntry[];
+}
+
 export type ExtensionMessage =
   | { type: "GET_STATUS" }
   | { type: "START_AUTO_APPLY"; config?: Partial<AutoApplyConfig> }
@@ -182,7 +218,28 @@ export type ExtensionMessage =
       resumeBase64?: string;
       resumeFileName?: string;
       resumeMimeType?: string;
-    };
+    }
+  | {
+      type: "PREFILL_STANDARD_FIELDS";
+      profile: UserProfileDto;
+      resume?: AgentResumePayload | null;
+    }
+  | { type: "CAPTURE_DOM_SNAPSHOT" }
+  | {
+      type: "EXECUTE_AGENT_ACTION";
+      action: AutoApplyStepAction;
+      resume?: AgentResumePayload;
+    }
+  | { type: "HIGHLIGHT_SUBMIT_TARGET"; targetId: string }
+  | { type: "CHECK_CONFIRMATION_STATE" }
+  | { type: "GET_AI_ENGINE_STATE" }
+  | { type: "SET_AI_AUTO_SUBMIT"; autoSubmit: boolean }
+  | { type: "SET_AI_FREE_MODE"; aiFreeMode: boolean }
+  | { type: "FILL_ACTIVE_TAB_FORM"; tabId: number }
+  | { type: "START_SAVED_JOBS_RUNNER" }
+  | { type: "PAUSE_SAVED_JOBS_RUNNER" }
+  | { type: "RESUME_SAVED_JOBS_RUNNER" }
+  | { type: "STOP_SAVED_JOBS_RUNNER" };
 
 export interface ExtensionStatusResponse {
   ok: boolean;
@@ -193,6 +250,11 @@ export interface ExtensionStatusResponse {
   userProfile?: UserProfileDto | null;
   answerResult?: AnswerQuestionResponse;
   naukriUpdater?: NaukriUpdaterSnapshot;
+  domSnapshot?: DomSnapshot;
+  prefillResult?: { filledCount: number; filledFields: string[] };
+  actionResult?: { ok: boolean; detail: string };
+  confirmed?: boolean;
+  aiRunnerState?: AiRunnerState;
   savedSummary?: {
     pendingCount: number;
     hrEmailCount: number;

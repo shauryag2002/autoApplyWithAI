@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { TagListInput } from "../ui/TagListInput";
+import { ProfileCommunityQuestions } from "./ProfileCommunityQuestions";
 import type { ProfileFormState } from "./profileFormTypes";
 
 interface ProfileScreeningSectionProps {
@@ -412,6 +413,30 @@ export function ProfileScreeningSection({
           ))}
         </div>
       </div>
+
+      {/* Community Question Bank (crowdsourced across all users) */}
+      <ProfileCommunityQuestions
+        onSavedAnswer={(savedItem) => {
+          const exists = form.screeningAnswers.some(
+            (entry) =>
+              entry.question.trim().toLowerCase() ===
+              savedItem.question.trim().toLowerCase()
+          );
+          if (exists) {
+            onChange(
+              "screeningAnswers",
+              form.screeningAnswers.map((entry) =>
+                entry.question.trim().toLowerCase() ===
+                savedItem.question.trim().toLowerCase()
+                  ? { ...entry, answer: savedItem.answer }
+                  : entry
+              )
+            );
+          } else {
+            onChange("screeningAnswers", [savedItem, ...form.screeningAnswers]);
+          }
+        }}
+      />
 
       {/* Plain-Text Resume + Job Filters + AI Fallback */}
       <div className="space-y-4 border-t border-zinc-800 pt-4">
