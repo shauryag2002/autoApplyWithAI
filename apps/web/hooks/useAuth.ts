@@ -3,9 +3,17 @@
 import type { AuthUser } from "@repo/shared";
 import { useCallback, useEffect, useState } from "react";
 import { exchangeGoogleAccessToken, fetchCurrentUser } from "../lib/api";
+import { navigateToHomePage } from "../lib/helper";
 
 const TOKEN_STORAGE_KEY = "autoapply_jwt";
 const USER_STORAGE_KEY = "autoapply_user";
+const AUTH_CHANGED_EVENT = "autoapply-auth-changed";
+
+function notifyAuthChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+  }
+}
 
 interface GoogleTokenClient {
   requestAccessToken: (overrideConfig?: { prompt?: string }) => void;
@@ -94,8 +102,34 @@ export function useAuth() {
         window.localStorage.removeItem(USER_STORAGE_KEY);
         setToken(null);
         setUser(null);
+        notifyAuthChanged();
       })
       .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    const syncFromStorage = () => {
+      const nextToken = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+      const nextUserRaw = window.localStorage.getItem(USER_STORAGE_KEY);
+      setToken(nextToken);
+      if (nextUserRaw) {
+        try {
+          setUser(JSON.parse(nextUserRaw) as AuthUser);
+        } catch {
+          setUser(null);
+        }
+      } else {
+        navigateToHomePage();
+        setUser(null);
+      }
+    };
+
+    window.addEventListener(AUTH_CHANGED_EVENT, syncFromStorage);
+    window.addEventListener("storage", syncFromStorage);
+    return () => {
+      window.removeEventListener(AUTH_CHANGED_EVENT, syncFromStorage);
+      window.removeEventListener("storage", syncFromStorage);
+    };
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
@@ -140,6 +174,7 @@ export function useAuth() {
       );
       setToken(session.accessToken);
       setUser(session.user);
+      notifyAuthChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Google sign-in failed");
     } finally {
@@ -152,6 +187,7 @@ export function useAuth() {
     window.localStorage.removeItem(USER_STORAGE_KEY);
     setToken(null);
     setUser(null);
+    notifyAuthChanged();
   }, []);
 
   return {

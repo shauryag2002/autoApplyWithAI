@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useAuth } from "../../hooks/useAuth";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
 ] as const;
 
 export function TopNav() {
+  const { token } = useAuth();
   const pathname = usePathname();
 
   return (
@@ -36,20 +38,22 @@ export function TopNav() {
         </Link>
 
         <div className="flex items-center gap-1.5">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => !(token && item.href === "/")).map((item) => {
             const Icon = item.icon;
             const active =
               item.href === "/"
                 ? pathname === "/"
-                : pathname.startsWith(item.href);
+                : item.href === "/dashboard" && token
+                  ? pathname === "/" || pathname.startsWith("/dashboard")
+                  : pathname.startsWith(item.href);
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${active
-                    ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30"
-                    : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
+                  ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30"
+                  : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
                   }`}
               >
                 <Icon className="h-3.5 w-3.5" />

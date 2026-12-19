@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Clock, ExternalLink, FileText, MailCheck, Puzzle, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Clock, ExternalLink, FileText, LogIn, MailCheck, Puzzle, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
@@ -11,7 +11,12 @@ const CHROME_STORE_URL =
 
 type PreviewTab = "extension" | "automail";
 
-export function HeroSection() {
+interface HeroSectionProps {
+  onSignIn?: () => void;
+  authLoading?: boolean;
+}
+
+export function HeroSection({ onSignIn, authLoading = false }: HeroSectionProps) {
   const { user, token } = useAuth();
   const [activeTab, setActiveTab] = useState<PreviewTab>("extension");
 
@@ -100,13 +105,25 @@ export function HeroSection() {
                 <ExternalLink className="h-3 w-3 text-zinc-500" />
               </a>
 
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-1.5 px-2 py-2 text-xs font-medium text-zinc-400 transition hover:text-zinc-100"
-              >
-                Saved Jobs Dashboard
-                <ArrowRight className="h-3 w-3" />
-              </Link>
+              {onSignIn ? (
+                <button
+                  type="button"
+                  onClick={onSignIn}
+                  disabled={authLoading}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 disabled:opacity-50"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  {authLoading ? "Signing in..." : "Sign in with Google"}
+                </button>
+              ) : (
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center gap-1.5 px-2 py-2 text-xs font-medium text-zinc-400 transition hover:text-zinc-100"
+                >
+                  Saved Jobs Dashboard
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              )}
             </motion.div>
 
             <motion.div
