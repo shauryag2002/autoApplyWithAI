@@ -5,7 +5,10 @@
   "description": "Chrome extension to auto-apply on job boards using a pluggable strategy architecture.",
   "private": true,
   "scripts": {
+    "build:agent": "esbuild src/lib/ai-agent-inject.ts --bundle --format=iife --target=chrome110 --outfile=assets/ai-agent-inject.js",
+    "predev": "npm run build:agent",
     "dev": "plasmo dev",
+    "prebuild": "npm run build:agent",
     "build": "plasmo build",
     "package": "plasmo package",
     "lint": "eslint --max-warnings 0",
@@ -49,6 +52,16 @@
       "https://*/*",
       "http://localhost/*",
       "http://127.0.0.1/*"
+    ],
+    "web_accessible_resources": [
+      {
+        "resources": [
+          "assets/ai-agent-inject.js"
+        ],
+        "matches": [
+          "https://*/*"
+        ]
+      }
     ]
   }
 }

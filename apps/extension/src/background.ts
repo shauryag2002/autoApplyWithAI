@@ -654,6 +654,14 @@ async function openAndResolveCareerTab(
     ) {
       let extractedEmails: string[] = [];
       try {
+        if (chrome.scripting?.executeScript) {
+          await chrome.scripting
+            .executeScript({
+              target: { tabId: careerTabId! },
+              files: ["assets/ai-agent-inject.js"],
+            })
+            .catch(() => {});
+        }
         const snapRes = await Promise.race([
           new Promise<ExtensionStatusResponse | undefined>((resolve) => {
             chrome.tabs.sendMessage(

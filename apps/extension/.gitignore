@@ -1,5 +1,6 @@
 .plasmo/
 build/
+assets/ai-agent-inject.js
 .env*
 !.env.example
 

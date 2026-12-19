@@ -20,6 +20,6 @@ export default [
     },
   },
   {
-    ignores: [".plasmo/**", "build/**"],
+    ignores: [".plasmo/**", "build/**", "assets/ai-agent-inject.js"],
   },
 ];

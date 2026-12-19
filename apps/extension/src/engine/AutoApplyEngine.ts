@@ -87,6 +87,8 @@ async function sendTabMessageWithRetry(
   message: ExtensionMessage,
   retries = 6
 ): Promise<ExtensionStatusResponse | undefined> {
+  let injectedScript = false;
+
   for (let attempt = 0; attempt < retries; attempt++) {
     await waitForTabReady(tabId, 10000);
 
@@ -108,6 +110,18 @@ async function sendTabMessageWithRetry(
 
     if (res) {
       return res;
+    }
+
+    if (!injectedScript && chrome.scripting?.executeScript) {
+      injectedScript = true;
+      await chrome.scripting
+        .executeScript({
+          target: { tabId },
+          files: ["assets/ai-agent-inject.js"],
+        })
+        .catch(() => {});
+      await sleep(150);
+      continue;
     }
 
     await sleep(600);

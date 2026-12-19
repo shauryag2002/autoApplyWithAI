@@ -40,6 +40,7 @@ export function ProfileCommunityQuestions({
   >({});
   const [suggestingIds, setSuggestingIds] = useState<Set<string>>(new Set());
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [savingAll, setSavingAll] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,7 +55,7 @@ export function ProfileCommunityQuestions({
       setDrafts((prev) => {
         const next = { ...prev };
         for (const q of data.all) {
-          if (!next[q.id]) {
+          if (!next[q.id]?.answer?.trim()) {
             next[q.id] = {
               answer: q.userAnswer ?? "",
               category: (q.category as ScreeningCategory) || "custom",
@@ -115,6 +116,29 @@ export function ProfileCommunityQuestions({
     }
   };
 
+  const markSavedLocally = (
+    q: GlobalQuestionDto,
+    answerText: string,
+    category: ScreeningCategory,
+    keywords: string[]
+  ) => {
+    setUnanswered((prev) => prev.filter((item) => item.id !== q.id));
+    setAllQuestions((prev) =>
+      prev.map((item) =>
+        item.id === q.id
+          ? { ...item, alreadyAnswered: true, userAnswer: answerText }
+          : item
+      )
+    );
+    onSavedAnswer?.({
+      id: `learned-${q.id}`,
+      question: q.question,
+      answer: answerText,
+      category,
+      keywords: keywords.length ? keywords : q.keywords,
+    });
+  };
+
   const handleSaveOne = async (q: GlobalQuestionDto) => {
     if (!token) return;
     const draft = drafts[q.id];
@@ -133,16 +157,10 @@ export function ProfileCommunityQuestions({
         saveToUserProfile: true,
       });
 
-      onSavedAnswer?.({
-        id: `learned-${q.id}`,
-        question: q.question,
-        answer: answerText,
-        category,
-        keywords: draft?.keywords?.length ? draft.keywords : q.keywords,
-      });
-      onProfileSynced?.();
-      await loadQuestions();
-      setNotice(`Saved answer for "${q.question}" — your bot will now fill this without AI.`);
+      markSavedLocally(q, answerText, category, draft?.keywords ?? []);
+      setNotice(
+        `Saved answer for "${q.question}" without clearing your other AI drafts.`
+      );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save answer");
     } finally {
@@ -151,6 +169,53 @@ export function ProfileCommunityQuestions({
   };
 
   const displayed = showAll ? allQuestions : unanswered;
+
+  const readyToSaveItems = (showAll ? allQuestions : unanswered).filter((q) =>
+    Boolean(drafts[q.id]?.answer?.trim())
+  );
+
+  const handleSaveAll = async () => {
+    if (!token || readyToSaveItems.length === 0) return;
+
+    setSavingAll(true);
+    setError(null);
+    setNotice(null);
+    let savedCount = 0;
+
+    try {
+      for (const q of readyToSaveItems) {
+        const draft = drafts[q.id];
+        const answerText = draft?.answer?.trim();
+        if (!answerText) continue;
+
+        const category = draft?.category ?? "custom";
+        await learnCommunityQuestion(token, {
+          question: q.question,
+          answer: answerText,
+          category,
+          saveToUserProfile: true,
+        });
+        markSavedLocally(q, answerText, category, draft?.keywords ?? []);
+        savedCount += 1;
+      }
+
+      if (savedCount > 0) {
+        setNotice(
+          `Saved ${savedCount} answer(s) to your Profile — your auto-apply bot can now fill them without AI.`
+        );
+      }
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? `Saved ${savedCount} before error: ${err.message}`
+          : "Failed while saving answers"
+      );
+    } finally {
+      setSavingAll(false);
+    }
+  };
+
+  void onProfileSynced;
 
   return (
     <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-4">
@@ -196,7 +261,7 @@ export function ProfileCommunityQuestions({
           {unanswered.length > 0 ? (
             <button
               type="button"
-              disabled={suggestingIds.size > 0}
+              disabled={suggestingIds.size > 0 || savingAll}
               onClick={() => void handleSuggestWithAi(unanswered)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-50"
             >
@@ -206,6 +271,24 @@ export function ProfileCommunityQuestions({
                 <Sparkles className="h-3.5 w-3.5" />
               )}
               Fill All with AI ({Math.min(unanswered.length, 20)})
+            </button>
+          ) : null}
+
+          {readyToSaveItems.length > 0 ? (
+            <button
+              type="button"
+              disabled={savingAll || savingId !== null}
+              onClick={() => void handleSaveAll()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+            >
+              {savingAll ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              {savingAll
+                ? "Saving All..."
+                : `Save All (${readyToSaveItems.length})`}
             </button>
           ) : null}
         </div>
@@ -303,7 +386,7 @@ export function ProfileCommunityQuestions({
 
                   <button
                     type="button"
-                    disabled={isSaving || !draftVal.trim()}
+                    disabled={isSaving || savingAll || !draftVal.trim()}
                     onClick={() => void handleSaveOne(q)}
                     className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
                   >
