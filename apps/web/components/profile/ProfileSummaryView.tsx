@@ -105,7 +105,7 @@ export function ProfileSummaryView({
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-4">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               Target Roles & Skills
@@ -177,7 +177,7 @@ export function ProfileSummaryView({
           </section>
 
           <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 <Bot className="h-3.5 w-3.5 text-emerald-400" />
                 Active AI Outreach System Prompt

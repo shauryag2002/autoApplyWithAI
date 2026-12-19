@@ -204,7 +204,7 @@ export function WorkflowScrollSection() {
 
         <div className="mt-12 grid grid-cols-1 gap-10 lg:grid-cols-12">
           {/* Left: Scroll-observed steps with animated vertical rail */}
-          <div className="relative pl-5 lg:col-span-6">
+          <div className="relative min-w-0 pl-5 lg:col-span-6">
             <div
               aria-hidden
               className="absolute bottom-2 left-0 top-2 w-[2px] bg-zinc-800"
@@ -228,10 +228,10 @@ export function WorkflowScrollSection() {
           </div>
 
           {/* Right: Sticky interactive preview driven by scroll position */}
-          <div className="lg:col-span-6">
+          <div className="min-w-0 lg:col-span-6">
             <div className="lg:sticky lg:top-24">
               <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/70">
-                <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-950/80 px-5 py-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950/80 px-5 py-3.5">
                   <div className="flex items-center gap-2">
                     <ActiveIcon className="h-4 w-4 text-emerald-400" />
                     <span className="font-mono text-xs font-medium text-zinc-200">

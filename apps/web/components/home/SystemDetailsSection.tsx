@@ -38,7 +38,7 @@ export function SystemDetailsSection() {
     <section className="border-b border-zinc-800/80 py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12">
-          <ScrollReveal className="space-y-6 lg:col-span-5">
+          <ScrollReveal className="min-w-0 space-y-6 lg:col-span-5">
             <p className="font-mono text-[11px] uppercase tracking-widest text-emerald-400">
               Built for Deliverability &amp; Control
             </p>
@@ -74,7 +74,7 @@ export function SystemDetailsSection() {
             </div>
           </ScrollReveal>
 
-          <ScrollReveal delay={0.1} className="lg:col-span-7">
+          <ScrollReveal delay={0.1} className="min-w-0 lg:col-span-7">
             <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/70">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950 px-4 py-3">
                 <div className="flex rounded-lg border border-zinc-800 bg-zinc-900 p-0.5">

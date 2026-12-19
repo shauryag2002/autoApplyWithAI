@@ -17,7 +17,6 @@ export function DashboardView() {
     loading: authLoading,
     error: authError,
     signInWithGoogle,
-    signOut,
   } = useAuth();
 
   const {
@@ -44,10 +43,7 @@ export function DashboardView() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <DashboardHeader
         user={user}
-        authLoading={authLoading}
         refreshing={jobsLoading}
-        onSignIn={() => void signInWithGoogle()}
-        onSignOut={signOut}
         onRefresh={() => void reload()}
       />
 

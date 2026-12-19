@@ -90,7 +90,7 @@ export function AppsScriptWizardCard({
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300">
             <Code2 className="h-3.5 w-3.5 text-emerald-400" />
             Paste into <code className="text-emerald-300">Code.gs</code>

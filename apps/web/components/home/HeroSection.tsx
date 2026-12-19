@@ -35,7 +35,7 @@ export function HeroSection({ onSignIn, authLoading = false }: HeroSectionProps)
       <div className="relative mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-6 sm:pb-24 sm:pt-20">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
           {/* Left editorial column */}
-          <div className="space-y-7 lg:col-span-6">
+          <div className="min-w-0 space-y-7 lg:col-span-6">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -152,7 +152,7 @@ export function HeroSection({ onSignIn, authLoading = false }: HeroSectionProps)
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.65, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-6"
+            className="min-w-0 lg:col-span-6"
           >
             <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/70 shadow-2xl">
               {/* Top Window Bar + Interactive Mode Switcher */}
@@ -207,7 +207,7 @@ export function HeroSection({ onSignIn, authLoading = false }: HeroSectionProps)
                       transition={{ duration: 0.2 }}
                       className="space-y-3"
                     >
-                      <div className="flex items-center justify-between text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="font-mono text-[11px] text-zinc-400">
                           STRATEGY: InstahyreStrategy
                         </span>

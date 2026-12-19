@@ -16,7 +16,7 @@ export function ExtensionAndVideoSection() {
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
             {/* Embedded walkthrough */}
-            <ScrollReveal className="lg:col-span-7">
+            <ScrollReveal className="min-w-0 lg:col-span-7">
               <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
                 <div className="mb-2.5 flex items-center justify-between px-1">
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-200">
@@ -46,7 +46,7 @@ export function ExtensionAndVideoSection() {
             </ScrollReveal>
 
             {/* Chrome Extension + CTAs */}
-            <ScrollReveal delay={0.1} className="space-y-6 lg:col-span-5">
+            <ScrollReveal delay={0.1} className="min-w-0 space-y-6 lg:col-span-5">
               <p className="font-mono text-[11px] uppercase tracking-widest text-emerald-400">
                 Ready to Try Today
               </p>

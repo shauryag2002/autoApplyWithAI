@@ -2,10 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+html,
 body {
   background-color: #09090b;
   color: #fafafa;
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
 }
 
 .driver-popover.autoapply-tour-popover {

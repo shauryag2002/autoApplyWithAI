@@ -1,6 +1,6 @@
 "use client";
 
-import { HelpCircle, Lock, LogIn, RefreshCw, Sparkles } from "lucide-react";
+import { HelpCircle, Lock, RefreshCw, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { ProfileEditForm } from "../../components/profile/ProfileEditForm";
 import { ProfileSummaryView } from "../../components/profile/ProfileSummaryView";
@@ -16,7 +16,6 @@ export default function ProfilePage() {
     loading: authLoading,
     error: authError,
     signInWithGoogle,
-    signOut,
   } = useAuth();
 
   const {
@@ -55,50 +54,30 @@ export default function ProfilePage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {token && profile ? (
-            <>
-              <button
-                type="button"
-                onClick={startTour}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
-              >
-                <HelpCircle className="h-3.5 w-3.5 text-emerald-400" />
-                Guided Tour
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void reload()}
-                disabled={loading}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800 disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-                />
-                Refresh
-              </button>
-
-              <button
-                type="button"
-                onClick={signOut}
-                className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-400 hover:text-zinc-100"
-              >
-                Sign Out
-              </button>
-            </>
-          ) : (
+        {token && profile ? (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => void signInWithGoogle()}
-              disabled={authLoading}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+              onClick={startTour}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
             >
-              <LogIn className="h-3.5 w-3.5" />
-              {authLoading ? "Signing in..." : "Sign in with Google"}
+              <HelpCircle className="h-3.5 w-3.5 text-emerald-400" />
+              Guided Tour
             </button>
-          )}
-        </div>
+
+            <button
+              type="button"
+              onClick={() => void reload()}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </button>
+          </div>
+        ) : null}
       </header>
 
       {authError ? (
