@@ -1,7 +1,7 @@
 {
   "name": "extension",
   "displayName": "AutoApply Extension",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Chrome extension to auto-apply on job boards using a pluggable strategy architecture.",
   "private": true,
   "scripts": {
